@@ -8,16 +8,19 @@ const json = (body: unknown) => new Response(JSON.stringify(body), {
   headers: { "Content-Type": "application/json" },
 });
 const catalog = {
-  "Clubs & societies": { group: "Club Coordinator", fields: ["Club", "Participants"], layout: "event" },
-  "Research grants": { group: "Research Scholar", fields: ["Investigators", "Amount"], layout: "research" }
+  "Clubs & societies": { group: "Events & Campus Life", fields: ["Club", "Participants"], layout: "event" },
+  "GSoC & open source": { group: "Open Source & GSoC", fields: ["Contributor", "Organisation"], layout: "feature" },
+  "Research grants": { group: "Research & Publications", fields: ["Investigators", "Amount"], layout: "research" },
 };
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); });
 
 it("switches to research fields and submits an attributed grant", async () => {
   const requests = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({ catalog, entries: [] }));
   render(<MemoryRouter><AuthProvider><ContributionsPage /></AuthProvider></MemoryRouter>);
-  await waitFor(() => expect(screen.getByRole("button", { name: /add research \/ tech story/i })).toBeEnabled());
-  fireEvent.click(screen.getByRole("button", { name: /add research \/ tech story/i }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Submit Research & Publications" })).toBeEnabled()
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Submit Research & Publications" }));
   fireEvent.change(screen.getByLabelText("Investigators"), { target: { value: "Lab team" } });
   fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "INR 75000" } });
   fireEvent.change(screen.getByLabelText("Headline"), { target: { value: "Water sensors" } });

@@ -1,15 +1,17 @@
 import {
+  Award,
   CheckCircle2,
   FlaskConical,
-  Megaphone,
+  GitBranch,
   Newspaper,
   Plus,
   RefreshCw,
+  Rocket,
   Search,
   Send,
   Users,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Layout } from "../components/Layout";
 import { Pagination } from "../components/Pagination";
@@ -26,41 +28,43 @@ type Entry = Draft & {
 };
 type Dashboard = { catalog: Catalog; entries: { entry: Entry; author: string }[] };
 
-const GROUP_META: Record<
+const GROUP_STYLES: Record<
   string,
-  {
-    label: string;
-    examples: string;
-    buttonLabel: string;
-    storyPlaceholder: string;
-    formTitle: string;
-    icon: typeof Users;
-    accent: string;
-  }
+  { icon: typeof Users; desc: string; placeholder: string; badge: string }
 > = {
-  "Club Coordinator": {
-    label: "Events & Campus Life",
-    examples: "Clubs, hackathons, cultural fests, workshops, sports & community outreach.",
-    buttonLabel: "Add Event / Campus Story",
-    storyPlaceholder:
-      "e.g. On 12 March, our coding club hosted a hands-on workshop with 90 participants. Teams built...",
-    formTitle: "Write an event or campus life story",
-    icon: Users,
-    accent: "bg-teal-50 text-teal-700 ring-teal-200/80",
+  "Open Source & GSoC": {
+    icon: GitBranch,
+    desc: "GSoC, Outreachy, open-source PRs & maintainer roles.",
+    placeholder: "e.g. Selected for Google Summer of Code 2026 with...",
+    badge: "bg-emerald-50 text-emerald-700 ring-emerald-200/80",
   },
-  "Research Scholar": {
-    label: "Research, Tech & Milestones",
-    examples: "Research papers, GSoC & open source, startups, patents, grants & thesis work.",
-    buttonLabel: "Add Research / Tech Story",
-    storyPlaceholder:
-      "e.g. Selected for GSoC 2026 / Published a paper on... Built... Mentors and key outcomes included...",
-    formTitle: "Write a research, GSoC, open-source or milestone story",
+  "Startups & Innovation": {
+    icon: Rocket,
+    desc: "Student startups, patents, incubation & industry collabs.",
+    placeholder: "e.g. Founded a campus SaaS startup / filed a patent for...",
+    badge: "bg-amber-50 text-amber-700 ring-amber-200/80",
+  },
+  "Research & Publications": {
     icon: FlaskConical,
-    accent: "bg-indigo-50 text-indigo-700 ring-indigo-200/80",
+    desc: "Papers, M.Tech/PhD theses, grants, labs & conferences.",
+    placeholder: "e.g. Published in IEEE/MDPI... Our methodology and findings...",
+    badge: "bg-indigo-50 text-indigo-700 ring-indigo-200/80",
+  },
+  "Awards & Academics": {
+    icon: Award,
+    desc: "Hackathons, scholarships, fellowships, honours & certs.",
+    placeholder: "e.g. Won 1st place at Smart India Hackathon for...",
+    badge: "bg-rose-50 text-rose-700 ring-rose-200/80",
+  },
+  "Events & Campus Life": {
+    icon: Users,
+    desc: "Clubs, fests, workshops, sports, NSS & student council.",
+    placeholder: "e.g. On 12 March, our robotics club hosted a workshop...",
+    badge: "bg-teal-50 text-teal-700 ring-teal-200/80",
   },
 };
 
-const groups = ["Club Coordinator", "Research Scholar"];
+const HIDDEN_GROUPS = new Set(["Editorial", "Portfolio"]);
 const states = ["submitted", "approved", "returned", "draft"];
 const STATUS_STYLES: Record<string, string> = {
   draft: "bg-slate-100 text-slate-700 ring-slate-300/70",
@@ -76,7 +80,7 @@ const blank = (section: string, year = "2026-27"): Draft => ({
 export function ContributionsPage() {
   const admin = useAuth().user?.role === "admin";
   const [data, setData] = useState<Dashboard>({ catalog: {}, entries: [] });
-  const [group, setGroup] = useState(groups[0]);
+  const [activeGroup, setActiveGroup] = useState<string>("all");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [status, setStatus] = useState(admin ? "submitted" : "");
   const [search, setSearch] = useState("");
@@ -92,11 +96,37 @@ export function ContributionsPage() {
     catch (err) { setError((err as Error).message); }
   }, []);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { setPage(1); }, [group, status, search]);
+  useEffect(() => { setPage(1); }, [activeGroup, status, search]);
 
-  const sections = Object.keys(data.catalog).filter((name) => data.catalog[name].group === group);
-  const meta = GROUP_META[group] || GROUP_META[groups[0]];
-  const rows = data.entries.filter(({ entry }) => admin || sections.includes(entry.section));
+  // Dynamically derive contributor categories from catalog in canonical order
+  const groups = useMemo(() => {
+    const present = new Set(
+      Object.values(data.catalog)
+        .map((meta) => meta.group)
+        .filter((g) => !HIDDEN_GROUPS.has(g))
+    );
+    const ordered = Object.keys(GROUP_STYLES).filter((g) => present.has(g));
+    const extras = [...present].filter((g) => !ordered.includes(g));
+    return [...ordered, ...extras];
+  }, [data.catalog]);
+
+  const sectionsByGroup = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    for (const [name, meta] of Object.entries(data.catalog)) {
+      if (HIDDEN_GROUPS.has(meta.group)) continue;
+      map[meta.group] = [...(map[meta.group] || []), name];
+    }
+    return map;
+  }, [data.catalog]);
+
+  const draftGroup = draft ? data.catalog[draft.section]?.group || "" : "";
+  const draftSections = draftGroup ? sectionsByGroup[draftGroup] || [draft?.section || ""] : [];
+
+  const rows = data.entries.filter(({ entry }) => {
+    if (admin || activeGroup === "all") return true;
+    return data.catalog[entry.section]?.group === activeGroup;
+  });
+
   const visible = rows.filter(
     ({ entry, author }) =>
       (!status || entry.status === status) &&
@@ -107,16 +137,12 @@ export function ContributionsPage() {
   );
   const pageItems = visible.slice((page - 1) * pageSize, page * pageSize);
 
-  const startDraft = (targetGroup: string, sectionName?: string) => {
-    const groupSections = Object.keys(data.catalog).filter(
-      (name) => data.catalog[name].group === targetGroup
-    );
-    const chosen = sectionName || groupSections[0];
-    if (!chosen) return;
-    setGroup(targetGroup);
+  const startDraft = (groupName: string) => {
+    const first = (sectionsByGroup[groupName] || [])[0];
+    if (!first) return;
     setNotice("");
     setError("");
-    setDraft(blank(chosen));
+    setDraft(blank(first));
   };
 
   const save = async (path: string, method: string, payload: object, message: string) => {
@@ -136,7 +162,7 @@ export function ContributionsPage() {
 
   return (
     <Layout>
-      {/* Simple, Clear Header */}
+      {/* Clean Header */}
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700">
@@ -148,8 +174,8 @@ export function ContributionsPage() {
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             {admin
-              ? "Review submitted stories. Approve entries to make them available in the annual edition, or return with feedback."
-              : "Share your achievements for the annual newsletter: save a draft → submit for review → approved stories go to print."}
+              ? "Review submitted stories. Approve entries for the annual edition, or return with feedback."
+              : "Pick the category that fits your story, save a draft anytime, and submit for editorial review."}
           </p>
         </div>
         {admin && (
@@ -160,90 +186,67 @@ export function ContributionsPage() {
         )}
       </div>
 
-      {/* Self-Contained Category Cards (Action button lives RIGHT inside each card!) */}
-      {!admin && !draft && (
-        <div className="mb-6 grid gap-4 md:grid-cols-2">
-          {groups.map((key) => {
-            const info = GROUP_META[key];
-            const Icon = info.icon;
-            const active = group === key;
-            const groupSections = Object.keys(data.catalog).filter(
-              (name) => data.catalog[name].group === key
-            );
-            const count = data.entries.filter(({ entry }) =>
-              groupSections.includes(entry.section)
+      {/* Segregated Category Cards (each card owns its own + Submit button) */}
+      {!admin && !draft && groups.length > 0 && (
+        <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {groups.map((groupName) => {
+            const style = GROUP_STYLES[groupName] || {
+              icon: Newspaper,
+              desc: "Submit stories for this section.",
+              placeholder: "Write your story...",
+              badge: "bg-slate-100 text-slate-700 ring-slate-200",
+            };
+            const Icon = style.icon;
+            const selected = activeGroup === groupName;
+            const count = data.entries.filter(
+              ({ entry }) => data.catalog[entry.section]?.group === groupName
             ).length;
 
             return (
-              <section
-                key={key}
+              <div
+                key={groupName}
+                onClick={() => setActiveGroup(selected ? "all" : groupName)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setActiveGroup(selected ? "all" : groupName);
+                  }
+                }}
                 className={
-                  "flex flex-col justify-between rounded-2xl border bg-white p-5 transition " +
-                  (active
+                  "flex cursor-pointer flex-col justify-between rounded-2xl border bg-white p-4 transition " +
+                  (selected
                     ? "border-brand-600 ring-1 ring-brand-500 shadow-sm"
-                    : "border-slate-200 hover:border-slate-300")
+                    : "border-slate-200 hover:border-brand-300 hover:shadow-sm")
                 }
               >
                 <div>
-                  <div className="flex items-start gap-3">
-                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ${info.accent}`}>
-                      <Icon className="h-5 w-5" />
+                  <div className="flex items-start justify-between gap-2">
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ${style.badge}`}>
+                      <Icon className="h-4 w-4" />
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <h2 className="text-base font-bold text-slate-900">{info.label}</h2>
-                        <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                          {count} {count === 1 ? "entry" : "entries"}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600">{info.examples}</p>
-                    </div>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                      {count}
+                    </span>
                   </div>
-
-                  {groupSections.length > 0 && (
-                    <div className="mt-3.5 flex flex-wrap gap-1.5">
-                      {groupSections.map((sec) => (
-                        <button
-                          key={sec}
-                          type="button"
-                          onClick={() => startDraft(key, sec)}
-                          title={`Start a submission in ${sec}`}
-                          className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700"
-                        >
-                          + {sec}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  <h2 className="mt-3 text-sm font-bold text-slate-900">{groupName}</h2>
+                  <p className="mt-1 text-xs leading-snug text-slate-500">{style.desc}</p>
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGroup(key);
-                      setStatus("");
-                      setSearch("");
-                      setNotice("");
-                    }}
-                    className={
-                      "text-xs font-semibold transition " +
-                      (active ? "text-brand-700" : "text-slate-500 hover:text-slate-900")
-                    }
-                  >
-                    {active ? "✓ Showing submissions below" : "View submissions below"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!groupSections.length}
-                    onClick={() => startDraft(key)}
-                    className="btn-primary !py-1.5 text-xs"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    {info.buttonLabel}
-                  </button>
-                </div>
-              </section>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    startDraft(groupName);
+                  }}
+                  aria-label={`Submit ${groupName}`}
+                  className="btn-primary mt-4 w-full !rounded-xl !py-1.5 text-xs"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Submit
+                </button>
+              </div>
             );
           })}
         </div>
@@ -282,13 +285,14 @@ export function ContributionsPage() {
         >
           <div className="border-b border-slate-100 pb-4">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-700">
-              <Megaphone className="h-3.5 w-3.5" />
-              {meta.label}
+              {draftGroup}
             </span>
-            <h2 className="mt-2 text-lg font-bold text-slate-900">{meta.formTitle}</h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              Save a draft anytime. To submit for review, add{" "}
-              <b>{data.catalog[draft.section].fields[0]}</b> and your story written cleanly for print.
+            <h2 className="mt-2 text-lg font-bold text-slate-900">
+              Submit to {draft.section}
+            </h2>
+            <p className="mt-1 text-xs text-slate-600">
+              Save a draft anytime. To submit for review, fill in{" "}
+              <b>{data.catalog[draft.section]?.fields[0]}</b> and write your story clearly for print.
             </p>
           </div>
 
@@ -309,7 +313,7 @@ export function ContributionsPage() {
                   setDraft({ ...draft, section: e.target.value, details: {} });
                 }}
               >
-                {sections.map((name) => (
+                {draftSections.map((name) => (
                   <option key={name}>{name}</option>
                 ))}
               </select>
@@ -332,7 +336,7 @@ export function ContributionsPage() {
             <input
               required
               maxLength={200}
-              placeholder="e.g. Selected for Google Summer of Code 2026"
+              placeholder="Give your story a clear, publication-ready title"
               className="input-field mt-1"
               value={draft.title}
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
@@ -340,7 +344,7 @@ export function ContributionsPage() {
           </label>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            {data.catalog[draft.section].fields.map((field, index) => (
+            {(data.catalog[draft.section]?.fields || []).map((field, index) => (
               <label key={field} className="block font-medium text-slate-700">
                 {field}
                 <input
@@ -365,7 +369,7 @@ export function ContributionsPage() {
               className="input-field mt-1"
               rows={6}
               maxLength={8000}
-              placeholder={meta.storyPlaceholder}
+              placeholder={GROUP_STYLES[draftGroup]?.placeholder || "Write your story..."}
               value={draft.body}
               onChange={(e) => setDraft({ ...draft, body: e.target.value })}
             />
@@ -375,7 +379,7 @@ export function ContributionsPage() {
             Evidence link for the reviewer (optional)
             <input
               className="input-field mt-1"
-              placeholder="https://… GSoC project page, paper, GitHub PR or report"
+              placeholder="https://… paper, GSoC project, repo, or event report"
               type="url"
               maxLength={500}
               value={draft.evidence}
@@ -407,10 +411,14 @@ export function ContributionsPage() {
       {!draft && (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            {!admin && (
-              <span className="mr-1 text-xs font-bold text-slate-500">
-                {meta.label}:
-              </span>
+            {!admin && activeGroup !== "all" && (
+              <button
+                type="button"
+                onClick={() => setActiveGroup("all")}
+                className="rounded-lg bg-brand-50 px-2.5 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+              >
+                {activeGroup} ×
+              </button>
             )}
             <div className="flex flex-wrap gap-1.5">
               {["", ...states.filter((s) => !admin || s !== "draft")].map((s) => {
@@ -450,17 +458,17 @@ export function ContributionsPage() {
 
           {!visible.length ? (
             <div className="card p-10 text-center text-sm text-slate-600">
-              {search || status
+              {search || status || activeGroup !== "all"
                 ? "No stories match these filters."
                 : admin
                   ? "There are no submissions yet."
-                  : `No stories in ${meta.label} yet. Use “${meta.buttonLabel}” above to add your first one.`}
-              {(search || status) && (
+                  : "No submissions yet. Click “Submit” on any category card above to share your first story."}
+              {(search || status || activeGroup !== "all") && (
                 <button
                   className="ml-2 font-semibold text-brand-700 underline"
-                  onClick={() => { setStatus(""); setSearch(""); }}
+                  onClick={() => { setActiveGroup("all"); setStatus(""); setSearch(""); }}
                 >
-                  Show all stories
+                  Show all
                 </button>
               )}
             </div>
