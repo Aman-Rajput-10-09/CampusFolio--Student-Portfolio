@@ -6,6 +6,11 @@ import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+os.environ.setdefault(
+    "ALLOWED_REGISTRATION_DEPARTMENTS",
+    "Information Technology,Computer Science,CSE,Electronics,Data Science,Mechanical Engineering",
+)
+
 from app.core.deps import get_db
 from app.db.base import Base
 from app.main import app
@@ -13,10 +18,6 @@ from app.main import app
 TEST_DATABASE_URL = os.getenv(
     "TEST_DATABASE_URL",
     "sqlite+aiosqlite:///:memory:",
-)
-os.environ.setdefault(
-    "ALLOWED_REGISTRATION_DEPARTMENTS",
-    "Information Technology,Computer Science,CSE,Electronics,Data Science,Mechanical Engineering",
 )
 
 

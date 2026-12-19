@@ -136,6 +136,41 @@ def notice_view(notice: Notice, user: User):
                 can_remove=user.role == UserRole.ADMIN or user.id == notice.author_id)
 
 
+@router.get("/top-skills")
+async def top_skills(
+    limit: int = Query(8, ge=1, le=20),
+    _: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    rows = (
+        await db.execute(
+            select(StudentProfile.skills)
+            .join(User, User.id == StudentProfile.user_id)
+            .where(User.status == AccountStatus.ACTIVE)
+        )
+    ).scalars().all()
+    counts: dict[str, int] = {}
+    labels: dict[str, dict[str, int]] = {}
+    for skill_list in rows:
+        seen_in_student: set[str] = set()
+        for raw in skill_list or []:
+            label = str(raw).strip()
+            if not label:
+                continue
+            key = label.casefold()
+            if key in seen_in_student:
+                continue
+            seen_in_student.add(key)
+            counts[key] = counts.get(key, 0) + 1
+            labels.setdefault(key, {})
+            labels[key][label] = labels[key].get(label, 0) + 1
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:limit]
+    return [
+        {"skill": max(labels[key].items(), key=lambda x: x[1])[0], "count": count}
+        for key, count in ranked
+    ]
+
+
 @router.get("/notices")
 async def notices(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     rows = await db.scalars(select(Notice).where(Notice.expires_at > datetime.now(timezone.utc))
