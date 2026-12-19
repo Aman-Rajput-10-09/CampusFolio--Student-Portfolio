@@ -109,7 +109,8 @@ export function AdminNewsletterPage() {
   const [includeSpotlight, setIncludeSpotlight] = useState(true);
 
   // Step 2: Students
-  const [studentMode, setStudentMode] = useState<"all" | "pick">("all");
+  const [studentMode, setStudentMode] = useState<"top" | "all" | "pick">("top");
+  const [topN, setTopN] = useState<number>(6);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [aiQuery, setAiQuery] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
@@ -249,9 +250,13 @@ export function AdminNewsletterPage() {
           theme,
           editor_note: editorNote,
           selected_student_ids: useCurated ? selectedIds : null,
+          top_n: studentMode === "top" ? topN : null,
           students_per_page: studentsPerPage,
           include_charts: includeCharts,
           include_spotlight: includeSpotlight,
+          include_faculty: true,
+          include_publications: true,
+          include_placements: true,
         }),
       });
 
@@ -605,11 +610,31 @@ export function AdminNewsletterPage() {
             </p>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => setStudentMode("top")}
+              className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
+                studentMode === "top"
+                  ? "border-brand-600 bg-brand-50/50 ring-2 ring-brand-500/20"
+                  : "border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-sm font-bold text-slate-900">Top {topN} Overall</div>
+                <div className="mt-1 text-xs text-slate-600">
+                  Ranked by projects, awards, publications, internships &amp; CGPA.
+                </div>
+              </div>
+            </button>
+
             <button
               type="button"
               onClick={() => setStudentMode("all")}
-              className={`flex items-start gap-3 rounded-xl border p-5 text-left transition ${
+              className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
                 studentMode === "all"
                   ? "border-brand-600 bg-brand-50/50 ring-2 ring-brand-500/20"
                   : "border-slate-200 hover:bg-slate-50"
@@ -620,10 +645,10 @@ export function AdminNewsletterPage() {
               </div>
               <div>
                 <div className="text-sm font-bold text-slate-900">
-                  Include All I.T. Students ({branchStudents.length})
+                  All I.T. ({branchStudents.length})
                 </div>
                 <div className="mt-1 text-xs text-slate-600">
-                  Recommended for the complete annual branch newsletter.
+                  Include every verified student in the branch.
                 </div>
               </div>
             </button>
@@ -631,7 +656,7 @@ export function AdminNewsletterPage() {
             <button
               type="button"
               onClick={() => setStudentMode("pick")}
-              className={`flex items-start gap-3 rounded-xl border p-5 text-left transition ${
+              className={`flex items-start gap-3 rounded-xl border p-4 text-left transition ${
                 studentMode === "pick"
                   ? "border-brand-600 bg-brand-50/50 ring-2 ring-brand-500/20"
                   : "border-slate-200 hover:bg-slate-50"
@@ -642,14 +667,37 @@ export function AdminNewsletterPage() {
               </div>
               <div>
                 <div className="text-sm font-bold text-slate-900">
-                  Hand-Pick / Use AI Bot ({selectedIds.length} selected)
+                  Hand-Pick / AI ({selectedIds.length})
                 </div>
                 <div className="mt-1 text-xs text-slate-600">
-                  Search by skill, hackathon, publication, or CGPA to curate.
+                  Use RAG AI bot to search &amp; curate manually.
                 </div>
               </div>
             </button>
           </div>
+
+          {studentMode === "top" && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+              <span className="text-sm font-semibold text-slate-900">Feature Top</span>
+              {[4, 6, 8, 10].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setTopN(n)}
+                  className={`rounded-lg border px-4 py-1.5 text-sm font-bold transition ${
+                    topN === n
+                      ? "border-amber-600 bg-amber-600 text-white"
+                      : "border-amber-300 bg-white text-slate-800 hover:bg-amber-100"
+                  }`}
+                >
+                  Top {n}
+                </button>
+              ))}
+              <span className="text-xs text-slate-600">
+                students (not ranked by CGPA alone!)
+              </span>
+            </div>
+          )}
 
           {studentMode === "pick" && (
             <div className="space-y-5">

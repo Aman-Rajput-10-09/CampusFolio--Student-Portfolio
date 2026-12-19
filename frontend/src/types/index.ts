@@ -67,6 +67,7 @@ export interface StudentPortfolio {
   linkedin_url?: string | null;
   portfolio_url?: string | null;
   avatar_url?: string | null;
+  overall_score?: number;
   resume_summary: string;
   updated_at: string;
   projects: Project[];
@@ -140,6 +141,7 @@ export interface NewsletterSnapshotStudent {
   github_url?: string | null;
   linkedin_url?: string | null;
   avatar_url?: string | null;
+  overall_score?: number;
   projects: {
     id: string;
     title: string;

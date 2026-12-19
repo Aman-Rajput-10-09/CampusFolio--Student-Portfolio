@@ -205,6 +205,17 @@ function StudentBadgeCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-uiet text-xl font-bold text-white">{student.full_name}</h3>
+            {typeof student.overall_score === "number" && (
+              <span
+                className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                style={{
+                  backgroundColor: palette.accentStrong,
+                  color: "#ffffff",
+                }}
+              >
+                Score {student.overall_score.toFixed(1)}
+              </span>
+            )}
             {student.cgpa != null && (
               <span
                 className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
@@ -256,7 +267,7 @@ function StudentBadgeCard({
               <img
                 key={a.id}
                 src={a.image_url!}
-                alt={a.title}
+                alt="Achievement certificate"
                 className="h-32 w-full rounded-xl border object-cover shadow"
                 style={{ borderColor: palette.border }}
               />

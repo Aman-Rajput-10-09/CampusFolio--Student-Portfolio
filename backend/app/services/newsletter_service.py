@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.models.newsletter import Newsletter
-from app.models.profile import StudentProfile
+from app.models.profile import FacultyProfile, StudentProfile
 from app.models.user import AccountStatus, User
 from app.schemas.newsletter import (
     NewsletterCreateRequest,
@@ -20,7 +20,11 @@ from app.schemas.newsletter import (
     NewsletterStudentOption,
     NewsletterSummaryOut,
 )
-from app.services.newsletter_agents import PaginationAgent, PlannerAgent
+from app.services.newsletter_agents import (
+    PaginationAgent,
+    PlannerAgent,
+    compute_overall_score,
+)
 
 
 def _serialize_student_for_snapshot(profile: StudentProfile) -> dict:
@@ -196,9 +200,22 @@ async def create_newsletter(
             detail="No active students matched the selected newsletter criteria.",
         )
 
+    # Compute holistic overall score (projects + achievements + publications + internships + skills + CGPA)
+    serialized_all: list[dict] = []
+    for p in profiles:
+        item = _serialize_student_for_snapshot(p)
+        item["overall_score"] = compute_overall_score(item)
+        serialized_all.append(item)
+
     if payload.selected_student_ids:
         order_map = {sid: idx for idx, sid in enumerate(payload.selected_student_ids)}
-        profiles.sort(key=lambda p: order_map.get(p.user_id, 9999))
+        serialized_all.sort(key=lambda s: order_map.get(s["student_id"], 9999))
+    else:
+        serialized_all.sort(
+            key=lambda s: (-s["overall_score"], -(s["cgpa"] or 0.0), s["full_name"])
+        )
+        if payload.top_n is not None and payload.top_n > 0:
+            serialized_all = serialized_all[: payload.top_n]
 
     grouped: dict[str, list[dict]] = defaultdict(list)
     total_projects = 0
@@ -206,17 +223,40 @@ async def create_newsletter(
     cgpa_values: list[float] = []
     skill_counts: dict[str, int] = defaultdict(int)
 
-    serialized_all: list[dict] = []
-    for p in profiles:
-        item = _serialize_student_for_snapshot(p)
-        serialized_all.append(item)
-        grouped[p.department].append(item)
+    for item in serialized_all:
+        grouped[item["department"]].append(item)
         total_projects += len(item["projects"])
         total_achievements += len(item["achievements"])
-        if p.cgpa is not None:
-            cgpa_values.append(float(p.cgpa))
+        if item["cgpa"] is not None:
+            cgpa_values.append(float(item["cgpa"]))
         for sk in item["skills"]:
             skill_counts[sk] += 1
+
+    # Pull real faculty directory from PostgreSQL
+    fac_stmt = (
+        select(FacultyProfile)
+        .join(User, User.id == FacultyProfile.user_id)
+        .options(selectinload(FacultyProfile.user))
+        .where(User.status == AccountStatus.ACTIVE)
+    )
+    if payload.scope == "department" and payload.department:
+        fac_stmt = fac_stmt.where(FacultyProfile.department.ilike(payload.department.strip()))
+    fac_profiles = list((await db.execute(fac_stmt)).scalars().all())
+    fac_by_role: dict[str, list[str]] = defaultdict(list)
+    lead_avatar = None
+    for fp in fac_profiles:
+        role_label = fp.designation or "Faculty"
+        if "coordinator" in role_label.lower() and lead_avatar is None:
+            lead_avatar = fp.avatar_url
+        fac_by_role[role_label].append(fp.user.full_name)
+    faculty_groups = [
+        {
+            "role": role,
+            "members": members,
+            "lead_avatar": lead_avatar if "coordinator" in role.lower() else None,
+        }
+        for role, members in fac_by_role.items()
+    ]
 
     departments_payload = [
         {
@@ -233,14 +273,8 @@ async def create_newsletter(
         name for name, _ in sorted(skill_counts.items(), key=lambda x: (-x[1], x[0]))[:8]
     ]
 
-    spotlight = max(
-        serialized_all,
-        key=lambda s: (
-            (s["cgpa"] or 0.0) * 1.0
-            + len(s["achievements"]) * 1.5
-            + len(s["projects"]) * 0.8
-        ),
-    )
+    # Spotlight is the #1 overall holistic scorer
+    spotlight = serialized_all[0]
 
     stats = {
         "student_count": len(serialized_all),
@@ -252,9 +286,10 @@ async def create_newsletter(
     }
 
     default_note = (
-        f"As we reflect on the {payload.academic_year} academic year, we celebrate the ingenuity, "
-        f"collaboration, and scholarly dedication of {len(serialized_all)} remarkable student(s) "
-        f"who completed {total_projects} project(s) and earned {total_achievements} recognition(s)."
+        f"As we reflect on the {payload.academic_year} academic year, we spotlight our top "
+        f"{len(serialized_all)} student(s) ranked holistically across projects, achievements, "
+        f"publications, internships, skills, and academics — totaling {total_projects} project(s) "
+        f"and {total_achievements} recognition(s)."
     )
     final_note = (payload.editor_note or "").strip() or default_note
 
@@ -272,6 +307,9 @@ async def create_newsletter(
         students_per_page=payload.students_per_page,
         include_charts=payload.include_charts,
         include_spotlight=payload.include_spotlight,
+        faculty_groups=faculty_groups if payload.include_faculty else None,
+        include_publications=payload.include_publications,
+        include_placements=payload.include_placements,
     )
 
     snapshot = {
@@ -289,7 +327,7 @@ async def create_newsletter(
         department=payload.department.strip() if payload.department else None,
         theme=payload.theme,
         editor_note=final_note,
-        selected_student_ids=[p.user_id for p in profiles],
+        selected_student_ids=[s["student_id"] for s in serialized_all],
         snapshot_data=snapshot,
         created_by_id=admin_user.id,
     )
