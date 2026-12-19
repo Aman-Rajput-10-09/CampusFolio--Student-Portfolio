@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Avatar } from "./Avatar";
 import { AvatarPicker } from "./AvatarPicker";
+import { NotificationBell } from "./NotificationBell";
 import { isUploadedPhoto } from "../lib/avatars";
 
 const tasks: Record<string, string> = {
@@ -99,6 +100,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           {user && <div className="flex items-center gap-3">
             <button className="order-last p-1.5 sm:hidden" aria-label="Navigation" aria-expanded={menu} aria-controls="main-nav"
               onClick={() => setMenu(!menu)}>{menu ? <X size={22}/> : <Menu size={22}/>}</button>
+            <NotificationBell />
             <details className="relative" ref={help} key={location.pathname}
               onKeyDown={e => { if (e.key === "Escape") e.currentTarget.open = false; }}>
               <summary aria-label="Where do I start?" title="Where do I start?" className="flex cursor-pointer list-none rounded-full p-2 text-slate-500 hover:bg-slate-100">
