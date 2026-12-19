@@ -1,3 +1,4 @@
+from app.models.media import MediaAsset
 from app.models.newsletter import Newsletter
 from app.models.profile import (
     Achievement,
@@ -12,6 +13,7 @@ __all__ = [
     "AccountStatus",
     "Achievement",
     "FacultyProfile",
+    "MediaAsset",
     "Newsletter",
     "Project",
     "StudentDocument",

@@ -1,7 +1,19 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+PageType = Literal[
+    "cover",
+    "toc",
+    "about",
+    "chart_stats",
+    "spotlight",
+    "achievement_page",
+    "editorial_message",
+    "event_gallery",
+    "back_cover",
+]
 
 
 class NewsletterStudentOption(BaseModel):
@@ -36,6 +48,9 @@ class NewsletterCreateRequest(BaseModel):
     theme: Literal["uiet_dark", "editorial", "modern", "classic"] = "uiet_dark"
     editor_note: str = Field(default="", max_length=3000)
     selected_student_ids: list[str] | None = None
+    students_per_page: int = Field(default=2, ge=1, le=6)
+    include_charts: bool = True
+    include_spotlight: bool = True
 
     @model_validator(mode="after")
     def validate_scope(self) -> "NewsletterCreateRequest":
@@ -44,6 +59,35 @@ class NewsletterCreateRequest(BaseModel):
         if self.scope == "college":
             self.department = None
         return self
+
+
+class NewsletterPageCreateRequest(BaseModel):
+    type: PageType
+    title: str = Field(..., min_length=2, max_length=200)
+    data: dict[str, Any] = Field(default_factory=dict)
+    insert_at: int | None = Field(default=None, ge=0)
+
+
+class NewsletterPageUpdateRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=2, max_length=200)
+    data: dict[str, Any] | None = None
+
+
+class NewsletterPageReorderRequest(BaseModel):
+    page_ids: list[str] = Field(..., min_length=1)
+
+
+class MediaAssetOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    filename: str
+    content_type: str
+    size_bytes: int
+    category: str
+    caption: str
+    url: str
+    created_at: datetime
 
 
 class NewsletterSummaryOut(BaseModel):
@@ -57,6 +101,7 @@ class NewsletterSummaryOut(BaseModel):
     student_count: int
     project_count: int
     achievement_count: int
+    page_count: int = 0
     created_at: datetime
 
 
@@ -71,4 +116,5 @@ class NewsletterDetailOut(BaseModel):
     editor_note: str
     selected_student_ids: list[str]
     snapshot: dict[str, Any]
+    pages: list[dict[str, Any]] = Field(default_factory=list)
     created_at: datetime

@@ -26,6 +26,9 @@ frontend/coverage/
 *.sqlite
 *.sqlite3
 
+# Uploaded Media
+backend/uploads/
+
 # OS / IDE
 .DS_Store
 .vscode/
