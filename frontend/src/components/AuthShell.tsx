@@ -144,10 +144,7 @@ export function AuthShell({
           </div>
 
           <div className="mb-6 text-center lg:text-left">
-            <span className="inline-flex items-center rounded-full bg-brand-50 px-3 py-1 text-[11px] font-semibold text-brand-700 ring-1 ring-brand-200/80">
-              {eyebrow}
-            </span>
-            <h1 className="font-uiet mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[28px]">
+            <h1 className="font-uiet text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[28px]">
               {title}
             </h1>
             <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{subtitle}</p>
