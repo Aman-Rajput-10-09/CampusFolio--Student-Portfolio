@@ -1,7 +1,7 @@
-import { Award, Check, FolderGit2, Plus, Trash2 } from "lucide-react";
+import { Award, Camera, Check, FolderGit2, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Layout } from "../components/Layout";
-import { apiRequest } from "../lib/api";
+import { apiRequest, getStoredToken } from "../lib/api";
 import type { StudentPortfolio } from "../types";
 
 export function StudentDashboard() {
@@ -137,6 +137,43 @@ export function StudentDashboard() {
     await loadPortfolio();
   };
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append("file", file);
+    const token = getStoredToken();
+    const res = await fetch("/api/v1/students/me/avatar", {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: form,
+    });
+    if (res.ok) {
+      await loadPortfolio();
+    }
+    e.target.value = "";
+  };
+
+  const handleAchievementImageUpload = async (
+    achievementId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append("file", file);
+    const token = getStoredToken();
+    const res = await fetch(`/api/v1/students/me/achievements/${achievementId}/image`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: form,
+    });
+    if (res.ok) {
+      await loadPortfolio();
+    }
+    e.target.value = "";
+  };
+
   return (
     <Layout>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -148,9 +185,32 @@ export function StudentDashboard() {
           </p>
         </div>
         {portfolio && (
-          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-            Roll No: {portfolio.roll_number}
-          </span>
+          <div className="flex items-center gap-3">
+            {portfolio.avatar_url ? (
+              <img
+                src={portfolio.avatar_url}
+                alt={portfolio.full_name}
+                className="h-12 w-12 rounded-full border-2 border-brand-500 object-cover shadow-sm"
+              />
+            ) : (
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white">
+                {portfolio.full_name.slice(0, 2).toUpperCase()}
+              </div>
+            )}
+            <label className="btn-secondary cursor-pointer !py-1.5 text-xs">
+              <Camera className="h-3.5 w-3.5" />
+              Photo
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleAvatarUpload}
+                className="hidden"
+              />
+            </label>
+            <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+              Roll No: {portfolio.roll_number}
+            </span>
+          </div>
         )}
       </div>
 
@@ -443,6 +503,23 @@ export function StudentDashboard() {
                       </button>
                     </div>
                     <p className="mt-1.5 text-sm text-slate-600">{a.description}</p>
+                    {a.image_url && (
+                      <img
+                        src={a.image_url}
+                        alt={a.title}
+                        className="mt-3 h-36 w-full rounded-lg border border-amber-200 object-cover"
+                      />
+                    )}
+                    <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      {a.image_url ? "Replace Certificate Image" : "Upload Certificate Image"}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={(e) => handleAchievementImageUpload(a.id, e)}
+                        className="hidden"
+                      />
+                    </label>
                   </div>
                 ))}
               </div>

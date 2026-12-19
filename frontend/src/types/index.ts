@@ -47,6 +47,7 @@ export interface Achievement {
   issuer: string;
   description: string;
   achieved_on?: string | null;
+  image_url?: string | null;
   created_at: string;
 }
 
@@ -65,6 +66,7 @@ export interface StudentPortfolio {
   github_url?: string | null;
   linkedin_url?: string | null;
   portfolio_url?: string | null;
+  avatar_url?: string | null;
   resume_summary: string;
   updated_at: string;
   projects: Project[];
@@ -137,6 +139,7 @@ export interface NewsletterSnapshotStudent {
   skills: string[];
   github_url?: string | null;
   linkedin_url?: string | null;
+  avatar_url?: string | null;
   projects: {
     id: string;
     title: string;
@@ -152,6 +155,7 @@ export interface NewsletterSnapshotStudent {
     issuer: string;
     description: string;
     achieved_on?: string | null;
+    image_url?: string | null;
   }[];
 }
 

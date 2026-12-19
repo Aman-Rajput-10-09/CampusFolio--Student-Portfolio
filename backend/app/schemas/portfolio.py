@@ -29,6 +29,7 @@ class AchievementCreate(BaseModel):
     issuer: str = Field(default="", max_length=150)
     description: str = Field(default="", max_length=2000)
     achieved_on: str | None = Field(default=None, max_length=32)
+    image_url: str | None = Field(default=None, max_length=500)
 
 
 class AchievementOut(BaseModel):
@@ -40,6 +41,7 @@ class AchievementOut(BaseModel):
     issuer: str
     description: str
     achieved_on: str | None = None
+    image_url: str | None = None
     created_at: datetime
 
 
@@ -53,6 +55,7 @@ class StudentProfileUpdate(BaseModel):
     github_url: str | None = Field(default=None, max_length=500)
     linkedin_url: str | None = Field(default=None, max_length=500)
     portfolio_url: str | None = Field(default=None, max_length=500)
+    avatar_url: str | None = Field(default=None, max_length=500)
     resume_summary: str | None = Field(default=None, max_length=4000)
 
 
@@ -71,6 +74,7 @@ class StudentPortfolioOut(BaseModel):
     github_url: str | None = None
     linkedin_url: str | None = None
     portfolio_url: str | None = None
+    avatar_url: str | None = None
     resume_summary: str
     updated_at: datetime
     projects: list[ProjectOut] = Field(default_factory=list)

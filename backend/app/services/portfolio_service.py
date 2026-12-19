@@ -30,6 +30,7 @@ def serialize_portfolio(profile: StudentProfile) -> StudentPortfolioOut:
         github_url=profile.github_url,
         linkedin_url=profile.linkedin_url,
         portfolio_url=profile.portfolio_url,
+        avatar_url=profile.avatar_url,
         resume_summary=profile.resume_summary,
         updated_at=profile.updated_at,
         projects=list(profile.projects),
@@ -140,6 +141,7 @@ async def add_student_achievement(
         issuer=payload.issuer.strip(),
         description=payload.description.strip(),
         achieved_on=payload.achieved_on,
+        image_url=payload.image_url,
     )
     db.add(achievement)
     await db.flush()

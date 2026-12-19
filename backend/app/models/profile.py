@@ -30,6 +30,7 @@ class StudentProfile(Base):
     github_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     linkedin_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     portfolio_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     resume_summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
@@ -68,6 +69,7 @@ class FacultyProfile(Base):
     department: Mapped[str] = mapped_column(String(120), index=True, nullable=False)
     designation: Mapped[str] = mapped_column(String(120), default="Assistant Professor", nullable=False)
     specialization: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
     )
@@ -110,6 +112,7 @@ class Achievement(Base):
     issuer: Mapped[str] = mapped_column(String(150), default="", nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
     achieved_on: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )

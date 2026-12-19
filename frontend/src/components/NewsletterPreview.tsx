@@ -226,17 +226,43 @@ function StudentBadgeCard({
             </p>
           )}
         </div>
-        <div
-          className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 text-lg font-extrabold shadow-lg"
-          style={{
-            borderColor: palette.accent,
-            background: `linear-gradient(135deg, ${palette.accentStrong}, #0f2c44)`,
-            color: "#ffffff",
-          }}
-        >
-          {initials(student.full_name)}
-        </div>
+        {student.avatar_url ? (
+          <img
+            src={student.avatar_url}
+            alt={student.full_name}
+            className="h-16 w-16 shrink-0 rounded-full border-2 object-cover shadow-lg"
+            style={{ borderColor: palette.accent }}
+          />
+        ) : (
+          <div
+            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border-2 text-lg font-extrabold shadow-lg"
+            style={{
+              borderColor: palette.accent,
+              background: `linear-gradient(135deg, ${palette.accentStrong}, #0f2c44)`,
+              color: "#ffffff",
+            }}
+          >
+            {initials(student.full_name)}
+          </div>
+        )}
       </div>
+
+      {student.achievements.some((a) => a.image_url) && (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {student.achievements
+            .filter((a) => a.image_url)
+            .slice(0, 2)
+            .map((a) => (
+              <img
+                key={a.id}
+                src={a.image_url!}
+                alt={a.title}
+                className="h-32 w-full rounded-xl border object-cover shadow"
+                style={{ borderColor: palette.border }}
+              />
+            ))}
+        </div>
+      )}
 
       {bullets.length > 0 && (
         <ul className="mt-4 space-y-1.5 text-xs leading-5" style={{ color: palette.muted }}>
@@ -751,16 +777,25 @@ function renderDynamicPage(
 
             <div className="flex flex-col sm:col-span-7">
               <div className="flex justify-end">
-                <div
-                  className="flex h-36 w-36 items-center justify-center rounded-full border-4 text-4xl font-extrabold shadow-2xl sm:h-44 sm:w-44"
-                  style={{
-                    borderColor: palette.accent,
-                    background: `radial-gradient(circle at 30% 30%, ${palette.accentStrong}, #0b2236)`,
-                    color: "#ffffff",
-                  }}
-                >
-                  {initials(spotlight.full_name)}
-                </div>
+                {spotlight.avatar_url ? (
+                  <img
+                    src={spotlight.avatar_url}
+                    alt={spotlight.full_name}
+                    className="h-36 w-36 rounded-full border-4 object-cover shadow-2xl sm:h-44 sm:w-44"
+                    style={{ borderColor: palette.accent }}
+                  />
+                ) : (
+                  <div
+                    className="flex h-36 w-36 items-center justify-center rounded-full border-4 text-4xl font-extrabold shadow-2xl sm:h-44 sm:w-44"
+                    style={{
+                      borderColor: palette.accent,
+                      background: `radial-gradient(circle at 30% 30%, ${palette.accentStrong}, #0b2236)`,
+                      color: "#ffffff",
+                    }}
+                  >
+                    {initials(spotlight.full_name)}
+                  </div>
+                )}
               </div>
               <div className="mt-8">
                 <h4 className="text-right text-2xl font-bold text-white">Abstract</h4>
@@ -1107,15 +1142,24 @@ function renderDynamicPage(
             </div>
             <div className="flex flex-col sm:col-span-7">
               <div className="flex justify-end">
-                <div
-                  className="flex h-32 w-32 items-center justify-center rounded-full border-4 text-3xl font-extrabold shadow-xl"
-                  style={{
-                    borderColor: palette.accent,
-                    background: `radial-gradient(circle at 30% 30%, ${palette.accentStrong}, #0b2236)`,
-                  }}
-                >
-                  {initials(d.author || "IT")}
-                </div>
+                {d.avatar_url ? (
+                  <img
+                    src={d.avatar_url}
+                    alt={d.author || "Author"}
+                    className="h-32 w-32 rounded-full border-4 object-cover shadow-xl"
+                    style={{ borderColor: palette.accent }}
+                  />
+                ) : (
+                  <div
+                    className="flex h-32 w-32 items-center justify-center rounded-full border-4 text-3xl font-extrabold shadow-xl"
+                    style={{
+                      borderColor: palette.accent,
+                      background: `radial-gradient(circle at 30% 30%, ${palette.accentStrong}, #0b2236)`,
+                    }}
+                  >
+                    {initials(d.author || "IT")}
+                  </div>
+                )}
               </div>
               <div className="mt-8">
                 <h4 className="text-right text-2xl font-bold text-white">Abstract</h4>
@@ -1153,12 +1197,21 @@ function renderDynamicPage(
                   Domain: {d.domain}
                 </p>
               </div>
-              <div
-                className="flex h-20 w-20 items-center justify-center rounded-full border-2 text-2xl font-extrabold"
-                style={{ borderColor: palette.accent, backgroundColor: palette.surface, color: palette.accent }}
-              >
-                {initials(d.name || "DR")}
-              </div>
+              {d.avatar_url ? (
+                <img
+                  src={d.avatar_url}
+                  alt={d.name || "Scholar"}
+                  className="h-20 w-20 rounded-full border-2 object-cover"
+                  style={{ borderColor: palette.accent }}
+                />
+              ) : (
+                <div
+                  className="flex h-20 w-20 items-center justify-center rounded-full border-2 text-2xl font-extrabold"
+                  style={{ borderColor: palette.accent, backgroundColor: palette.surface, color: palette.accent }}
+                >
+                  {initials(d.name || "DR")}
+                </div>
+              )}
             </div>
             <p className="mt-5 text-xs leading-6 sm:text-sm" style={{ color: palette.muted }}>
               {d.bio}

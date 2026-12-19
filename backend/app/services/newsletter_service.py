@@ -38,6 +38,7 @@ def _serialize_student_for_snapshot(profile: StudentProfile) -> dict:
         "skills": list(profile.skills or []),
         "github_url": profile.github_url,
         "linkedin_url": profile.linkedin_url,
+        "avatar_url": profile.avatar_url,
         "projects": [
             {
                 "id": p.id,
@@ -57,6 +58,7 @@ def _serialize_student_for_snapshot(profile: StudentProfile) -> dict:
                 "issuer": a.issuer,
                 "description": a.description,
                 "achieved_on": a.achieved_on,
+                "image_url": a.image_url,
             }
             for a in profile.achievements
         ],

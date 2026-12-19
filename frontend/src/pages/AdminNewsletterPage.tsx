@@ -435,7 +435,29 @@ export function AdminNewsletterPage() {
 
       {/* ═══════════════ STEP 1: BASICS ═══════════════ */}
       {step === 1 && (
-        <div className="card mx-auto max-w-3xl space-y-6 p-6 sm:p-8">
+        <div className="mx-auto max-w-3xl space-y-5">
+          {archive.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-200 bg-cyan-50/70 p-4">
+              <div>
+                <div className="text-sm font-bold text-slate-900">
+                  Ready to view: {archive[0].title} ({archive[0].academic_year})
+                </div>
+                <div className="text-xs text-slate-600">
+                  {archive[0].page_count || 0} pages • Includes charts, student photos &amp;
+                  certificates
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => openSaved(archive[0].id)}
+                className="btn-primary !px-5"
+              >
+                Open Full Issue →
+              </button>
+            </div>
+          )}
+
+          <div className="card space-y-6 p-6 sm:p-8">
           <div>
             <h2 className="text-xl font-bold text-slate-900">Step 1: Set Up Your Edition</h2>
             <p className="mt-1 text-sm text-slate-600">
@@ -567,6 +589,7 @@ export function AdminNewsletterPage() {
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>
+        </div>
         </div>
       )}
 
