@@ -16,9 +16,8 @@ afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); });
 it("switches to research fields and submits an attributed grant", async () => {
   const requests = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json({ catalog, entries: [] }));
   render(<MemoryRouter><AuthProvider><ContributionsPage /></AuthProvider></MemoryRouter>);
-  await waitFor(() => expect(screen.getByText("New contribution")).toBeEnabled());
-  fireEvent.click(screen.getByText("Research, Tech & Milestones"));
-  fireEvent.click(screen.getByText("New contribution"));
+  await waitFor(() => expect(screen.getByRole("button", { name: /add research \/ tech story/i })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: /add research \/ tech story/i }));
   fireEvent.change(screen.getByLabelText("Investigators"), { target: { value: "Lab team" } });
   fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "INR 75000" } });
   fireEvent.change(screen.getByLabelText("Headline"), { target: { value: "Water sensors" } });

@@ -1,7 +1,5 @@
 import {
   CheckCircle2,
-  ClipboardCheck,
-  FileEdit,
   FlaskConical,
   Megaphone,
   Newspaper,
@@ -9,7 +7,6 @@ import {
   RefreshCw,
   Search,
   Send,
-  Sparkles,
   Users,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -33,35 +30,33 @@ const GROUP_META: Record<
   string,
   {
     label: string;
-    shortDesc: string;
-    bannerDesc: string;
+    examples: string;
+    buttonLabel: string;
     storyPlaceholder: string;
     formTitle: string;
-    image: string;
     icon: typeof Users;
+    accent: string;
   }
 > = {
   "Club Coordinator": {
     label: "Events & Campus Life",
-    shortDesc: "Clubs, fests, hackathons, workshops, sports & community activities",
-    bannerDesc:
-      "Share club events, competitions, workshops, cultural moments, and community outreach. Credit every student and organizer who made it happen.",
+    examples: "Clubs, hackathons, cultural fests, workshops, sports & community outreach.",
+    buttonLabel: "Add Event / Campus Story",
     storyPlaceholder:
       "e.g. On 12 March, our coding club hosted a hands-on workshop with 90 participants. Teams built...",
     formTitle: "Write an event or campus life story",
-    image: "/assets/clubs-print.png",
     icon: Users,
+    accent: "bg-teal-50 text-teal-700 ring-teal-200/80",
   },
   "Research Scholar": {
     label: "Research, Tech & Milestones",
-    shortDesc: "Papers, GSoC, open source, startups, patents, grants & thesis work",
-    bannerDesc:
-      "Highlight research publications, GSoC & open source, startups, patents, fellowships, and major technical milestones. Include mentors and collaborators.",
+    examples: "Research papers, GSoC & open source, startups, patents, grants & thesis work.",
+    buttonLabel: "Add Research / Tech Story",
     storyPlaceholder:
-      "e.g. Our team built / researched... Key outcomes included... The work was recognized / accepted at...",
-    formTitle: "Write a research, tech or milestone story",
-    image: "/assets/research-print.png",
+      "e.g. Selected for GSoC 2026 / Published a paper on... Built... Mentors and key outcomes included...",
+    formTitle: "Write a research, GSoC, open-source or milestone story",
     icon: FlaskConical,
+    accent: "bg-indigo-50 text-indigo-700 ring-indigo-200/80",
   },
 };
 
@@ -112,6 +107,18 @@ export function ContributionsPage() {
   );
   const pageItems = visible.slice((page - 1) * pageSize, page * pageSize);
 
+  const startDraft = (targetGroup: string, sectionName?: string) => {
+    const groupSections = Object.keys(data.catalog).filter(
+      (name) => data.catalog[name].group === targetGroup
+    );
+    const chosen = sectionName || groupSections[0];
+    if (!chosen) return;
+    setGroup(targetGroup);
+    setNotice("");
+    setError("");
+    setDraft(blank(chosen));
+  };
+
   const save = async (path: string, method: string, payload: object, message: string) => {
     setBusy(true);
     setError("");
@@ -129,160 +136,117 @@ export function ContributionsPage() {
 
   return (
     <Layout>
-      {/* Hero Banner */}
-      <section className="mb-5 overflow-hidden rounded-2xl bg-gradient-to-r from-[#0f172a] via-[#133b3b] to-brand-900 text-white shadow-sm">
-        <div className="flex items-stretch justify-between gap-6">
-          <div className="flex-1 p-6">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-teal-100">
-              <Newspaper className="h-3.5 w-3.5" />
-              {admin ? "Editorial Review Desk" : "Annual Newsletter Submissions"}
-            </div>
-            <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
-              {admin ? "Submission Review" : "Contribute to the Newsletter"}
-            </h1>
-            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-200">
-              {admin
-                ? "Review submitted stories from students and faculty. Approve accurate entries to make them available when building the annual edition, or return them with clear feedback."
-                : "Submit standout events, hackathons, GSoC & open-source milestones, research papers, startups, or community work to be featured in the department's annual newsletter."}
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-2.5">
-              {admin ? (
-                <Link className="btn-primary !bg-white !text-slate-900 hover:!bg-teal-50" to="/admin/newsletters">
-                  <Newspaper className="h-4 w-4" />
-                  Open Newsletter Editions
-                </Link>
-              ) : (
-                !draft && (
-                  <button
-                    className="btn-primary !bg-white !text-slate-900 hover:!bg-teal-50"
-                    disabled={!sections.length}
-                    onClick={() => { setNotice(""); setDraft(blank(sections[0])); }}
-                  >
-                    <Plus className="h-4 w-4" />
-                    New contribution
-                  </button>
-                )
-              )}
-            </div>
+      {/* Simple, Clear Header */}
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700">
+            <Newspaper className="h-3.5 w-3.5" />
+            Annual Department Newsletter
           </div>
-          {!admin && (
-            <img
-              alt=""
-              className="hidden w-1/3 max-w-sm object-cover opacity-90 md:block"
-              src={meta.image}
-            />
-          )}
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
+            {admin ? "Submission Review" : "Newsletter Contributions"}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            {admin
+              ? "Review submitted stories. Approve entries to make them available in the annual edition, or return with feedback."
+              : "Share your achievements for the annual newsletter: save a draft → submit for review → approved stories go to print."}
+          </p>
         </div>
-      </section>
+        {admin && (
+          <Link className="btn-primary" to="/admin/newsletters">
+            <Newspaper className="h-4 w-4" />
+            Newsletter Editions
+          </Link>
+        )}
+      </div>
 
-      {/* Non-admin Onboarding & Category Picker */}
+      {/* Self-Contained Category Cards (Action button lives RIGHT inside each card!) */}
       {!admin && !draft && (
-        <>
-          {/* 3-Step How It Works */}
-          <div className="mb-5 grid gap-3 sm:grid-cols-3">
-            {[
-              {
-                step: "1",
-                icon: Sparkles,
-                title: "Choose the right category",
-                desc: "Pick Events & Campus Life for club activities, or Research, Tech & Milestones for GSoC, papers, patents & startups.",
-              },
-              {
-                step: "2",
-                icon: FileEdit,
-                title: "Write story & add proof",
-                desc: "Save a draft anytime. When ready, include credits, key details, and an optional verification link.",
-              },
-              {
-                step: "3",
-                icon: ClipboardCheck,
-                title: "Editorial review & print",
-                desc: "Editors review your entry, send feedback if tweaks are needed, and feature approved stories in the newsletter.",
-              },
-            ].map(({ step, icon: Icon, title, desc }) => (
-              <div key={step} className="card flex items-start gap-3 p-4">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-xs font-bold text-brand-700 ring-1 ring-brand-200/70">
-                  <Icon className="h-4 w-4" />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="text-xs font-bold text-slate-900">
-                    {step}. {title}
-                  </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">{desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+        <div className="mb-6 grid gap-4 md:grid-cols-2">
+          {groups.map((key) => {
+            const info = GROUP_META[key];
+            const Icon = info.icon;
+            const active = group === key;
+            const groupSections = Object.keys(data.catalog).filter(
+              (name) => data.catalog[name].group === key
+            );
+            const count = data.entries.filter(({ entry }) =>
+              groupSections.includes(entry.section)
+            ).length;
 
-          {/* Interactive Category Cards */}
-          <div className="mb-5 grid gap-3 md:grid-cols-2">
-            {groups.map((key) => {
-              const info = GROUP_META[key];
-              const Icon = info.icon;
-              const active = group === key;
-              const groupSections = Object.keys(data.catalog).filter(
-                (name) => data.catalog[name].group === key
-              );
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  disabled={!!draft}
-                  aria-pressed={active}
-                  onClick={() => {
-                    setGroup(key);
-                    setStatus("");
-                    setSearch("");
-                    setNotice("");
-                  }}
-                  className={
-                    "flex flex-col items-start rounded-2xl border p-4 text-left transition " +
-                    (active
-                      ? "border-brand-600 bg-brand-50/60 shadow-sm ring-1 ring-brand-500"
-                      : "border-slate-200 bg-white hover:border-brand-300 hover:bg-slate-50/70")
-                  }
-                >
-                  <div className="flex w-full items-center gap-3">
-                    <span
-                      className={
-                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl " +
-                        (active ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-600")
-                      }
-                    >
+            return (
+              <section
+                key={key}
+                className={
+                  "flex flex-col justify-between rounded-2xl border bg-white p-5 transition " +
+                  (active
+                    ? "border-brand-600 ring-1 ring-brand-500 shadow-sm"
+                    : "border-slate-200 hover:border-slate-300")
+                }
+              >
+                <div>
+                  <div className="flex items-start gap-3">
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ${info.accent}`}>
                       <Icon className="h-5 w-5" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <span className="block text-sm font-bold text-slate-900">{info.label}</span>
-                      <span className="block text-xs text-slate-600">{info.shortDesc}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-base font-bold text-slate-900">{info.label}</h2>
+                        <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                          {count} {count === 1 ? "entry" : "entries"}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600">{info.examples}</p>
                     </div>
                   </div>
+
                   {groupSections.length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {groupSections.slice(0, 6).map((sec) => (
-                        <span
+                    <div className="mt-3.5 flex flex-wrap gap-1.5">
+                      {groupSections.map((sec) => (
+                        <button
                           key={sec}
-                          className={
-                            "rounded-full px-2 py-0.5 text-[10px] font-medium " +
-                            (active
-                              ? "bg-white text-brand-700 ring-1 ring-brand-200"
-                              : "bg-slate-100 text-slate-600")
-                          }
+                          type="button"
+                          onClick={() => startDraft(key, sec)}
+                          title={`Start a submission in ${sec}`}
+                          className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700"
                         >
-                          {sec}
-                        </span>
+                          + {sec}
+                        </button>
                       ))}
-                      {groupSections.length > 6 && (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500">
-                          +{groupSections.length - 6} more
-                        </span>
-                      )}
                     </div>
                   )}
-                </button>
-              );
-            })}
-          </div>
-        </>
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGroup(key);
+                      setStatus("");
+                      setSearch("");
+                      setNotice("");
+                    }}
+                    className={
+                      "text-xs font-semibold transition " +
+                      (active ? "text-brand-700" : "text-slate-500 hover:text-slate-900")
+                    }
+                  >
+                    {active ? "✓ Showing submissions below" : "View submissions below"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!groupSections.length}
+                    onClick={() => startDraft(key)}
+                    className="btn-primary !py-1.5 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    {info.buttonLabel}
+                  </button>
+                </div>
+              </section>
+            );
+          })}
+        </div>
       )}
 
       {error && (
@@ -323,7 +287,7 @@ export function ContributionsPage() {
             </span>
             <h2 className="mt-2 text-lg font-bold text-slate-900">{meta.formTitle}</h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              Pick the exact section below. You can save a draft anytime. To submit for review, include{" "}
+              Save a draft anytime. To submit for review, add{" "}
               <b>{data.catalog[draft.section].fields[0]}</b> and your story written cleanly for print.
             </p>
           </div>
@@ -368,7 +332,7 @@ export function ContributionsPage() {
             <input
               required
               maxLength={200}
-              placeholder="Give your story a clear, publication-ready title"
+              placeholder="e.g. Selected for Google Summer of Code 2026"
               className="input-field mt-1"
               value={draft.title}
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
@@ -411,17 +375,13 @@ export function ContributionsPage() {
             Evidence link for the reviewer (optional)
             <input
               className="input-field mt-1"
-              placeholder="https://… event report, paper, GitHub PR or announcement"
+              placeholder="https://… GSoC project page, paper, GitHub PR or report"
               type="url"
               maxLength={500}
               value={draft.evidence}
               onChange={(e) => setDraft({ ...draft, evidence: e.target.value })}
             />
           </label>
-
-          <p className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-            Your profile department determines which newsletter edition receives this story. Submitted entries stay locked until an editor returns them for changes.
-          </p>
 
           <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
             <button
@@ -443,10 +403,15 @@ export function ContributionsPage() {
         </form>
       )}
 
-      {/* List View */}
+      {/* Submissions List */}
       {!draft && (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {!admin && (
+              <span className="mr-1 text-xs font-bold text-slate-500">
+                {meta.label}:
+              </span>
+            )}
             <div className="flex flex-wrap gap-1.5">
               {["", ...states.filter((s) => !admin || s !== "draft")].map((s) => {
                 const count = rows.filter(({ entry }) => !s || entry.status === s).length;
@@ -459,8 +424,8 @@ export function ContributionsPage() {
                     className={
                       "rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition " +
                       (active
-                        ? "bg-brand-600 text-white shadow-sm"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200")
+                        ? "bg-slate-900 text-white"
+                        : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50")
                     }
                   >
                     {s || "All"} ({count})
@@ -472,7 +437,7 @@ export function ContributionsPage() {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 className="input-field !py-1.5 !pl-9 text-xs"
-                placeholder="Search name, department, year…"
+                placeholder="Search title, author, year…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -489,7 +454,7 @@ export function ContributionsPage() {
                 ? "No stories match these filters."
                 : admin
                   ? "There are no submissions yet."
-                  : `No stories in ${meta.label} yet. Click “New contribution” above to share your first story!`}
+                  : `No stories in ${meta.label} yet. Use “${meta.buttonLabel}” above to add your first one.`}
               {(search || status) && (
                 <button
                   className="ml-2 font-semibold text-brand-700 underline"
