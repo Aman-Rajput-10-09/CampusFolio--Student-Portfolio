@@ -1,6 +1,6 @@
 import { Avatar } from "../components/Avatar";
 import { Pagination } from "../components/Pagination";
-import { Search, ArrowUpRight, Award, Briefcase, Code2, Megaphone, Plus, RefreshCw } from "lucide-react";
+import { Search, ArrowUpRight, Award, Briefcase, Code2, Megaphone, Plus, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Layout } from "../components/Layout";
@@ -119,6 +119,52 @@ function FeedCard({ post }: { post: Post }) {
 }
 
 type Viewer = { avatar_url?: string; department: string };
+type TopSkill = { skill: string; count: number };
+
+function TopSkillsCard({ role }: { role: string }) {
+  const { data } = useCampusData<TopSkill[]>("/campus/top-skills?limit=8");
+  const skills = Array.isArray(data) ? data : [];
+  if (!skills.length) return null;
+  const maxCount = Math.max(...skills.map((s) => s.count), 1);
+  const targetBase = role === "faculty" ? "/faculty" : "/directory";
+
+  return (
+    <section className="card p-5">
+      <header className="flex items-center gap-2">
+        <Sparkles size={17} className="text-brand-600" />
+        <h2 className="text-base font-bold">Top Skills</h2>
+        <Link to={targetBase} className="ml-auto text-xs font-semibold text-brand-700">
+          Explore →
+        </Link>
+      </header>
+      <div className="mt-3.5 space-y-2.5">
+        {skills.map(({ skill, count }) => (
+          <Link
+            key={skill}
+            to={`${targetBase}?skill=${encodeURIComponent(skill)}`}
+            className="group block space-y-1 rounded-lg p-1 -mx-1 transition hover:bg-brand-50/60"
+          >
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="truncate font-semibold text-slate-800 group-hover:text-brand-700">
+                {skill}
+              </span>
+              <span className="shrink-0 text-[11px] font-medium text-slate-500">
+                {count} {count === 1 ? "student" : "students"}
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-brand-600/85 transition-all group-hover:bg-brand-600"
+                style={{ width: `${Math.max(10, Math.round((count / maxCount) * 100))}%` }}
+              />
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function FeedAside({ viewer }: { viewer?: Viewer }) {
   const { user } = useAuth();
   const { data, failed } = useCampusData<Notice[]>("/campus/notices");
@@ -152,6 +198,7 @@ function FeedAside({ viewer }: { viewer?: Viewer }) {
           <p className="text-xs text-slate-500">Expires <Timestamp value={item.expires_at}/></p>
         </Link>)}</div>
     </section>
+    <TopSkillsCard role={user.role} />
   </aside>;
 }
 

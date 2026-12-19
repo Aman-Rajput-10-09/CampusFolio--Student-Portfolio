@@ -1,6 +1,6 @@
 import { Award, Bot, FolderGit2, GraduationCap, Search, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { Layout } from "../components/Layout";
 import { Pagination } from "../components/Pagination";
@@ -8,13 +8,14 @@ import { apiRequest } from "../lib/api";
 import type { StudentPortfolio, StudentSummary } from "../types";
 
 export function FacultyDashboard() {
+  const [searchParams] = useSearchParams();
   const [students, setStudents] = useState<StudentSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [department, setDepartment] = useState("");
   const [year, setYear] = useState("");
   const [minCgpa, setMinCgpa] = useState("");
-  const [skill, setSkill] = useState("");
+  const [skill, setSkill] = useState(() => searchParams.get("skill") || "");
   const [page, setPage] = useState(1);
   const pageSize = 12;
   const [selected, setSelected] = useState<StudentPortfolio | null>(null);

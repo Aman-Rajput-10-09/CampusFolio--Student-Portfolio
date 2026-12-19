@@ -1,5 +1,6 @@
 import { Award, ExternalLink, FolderGit2, Github, Linkedin, Search, Users, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { Layout } from "../components/Layout";
 import { Pagination } from "../components/Pagination";
@@ -42,12 +43,13 @@ interface PeerPortfolio extends PeerSummary {
 }
 
 export function StudentDirectoryPage() {
+  const [searchParams] = useSearchParams();
   const [peers, setPeers] = useState<PeerSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [department, setDepartment] = useState("");
   const [year, setYear] = useState("");
-  const [skill, setSkill] = useState("");
+  const [skill, setSkill] = useState(() => searchParams.get("skill") || "");
   const [page, setPage] = useState(1);
   const pageSize = 12;
   const [selected, setSelected] = useState<PeerPortfolio | null>(null);
