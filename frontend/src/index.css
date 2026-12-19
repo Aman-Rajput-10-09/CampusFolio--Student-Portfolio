@@ -109,6 +109,16 @@ body:has(.portfolio-dialog[open]) { overflow: hidden; }
 .portfolio-dialog .input-field { margin-top: .35rem; }
 .portfolio-dialog label { color: #294649; font-size: .84rem; font-weight: 600; }
 .portfolio-dialog input, .portfolio-dialog textarea, .portfolio-dialog select { font-weight: 400; }
+@keyframes kenburns {
+  0% { transform: scale(1) translate3d(0, 0, 0); }
+  50% { transform: scale(1.08) translate3d(-1.2%, -0.8%, 0); }
+  100% { transform: scale(1) translate3d(0, 0, 0); }
+}
+.animate-kenburns {
+  animation: kenburns 26s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (max-width: 640px) {
   .portal .input-field { font-size: 16px; }
 }
