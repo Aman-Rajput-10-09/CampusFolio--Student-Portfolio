@@ -13,8 +13,15 @@ afterEach(() => {
 
 describe("Auth pages", () => {
   it("submits student registration and shows pending approval message", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      new Response(
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/auth/registration-options")) {
+        return new Response(
+          JSON.stringify({ departments: ["Information Technology"] }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(
         JSON.stringify({
           id: "u1",
           email: "alice@univ.edu",
@@ -24,8 +31,8 @@ describe("Auth pages", () => {
           created_at: "2026-12-19T10:00:00Z",
         }),
         { status: 201, headers: { "Content-Type": "application/json" } }
-      )
-    );
+      );
+    });
 
     const user = userEvent.setup();
     render(
@@ -34,17 +41,24 @@ describe("Auth pages", () => {
       </MemoryRouter>
     );
 
+    expect(screen.getByLabelText(/department/i)).toHaveValue("Information Technology");
     await user.type(screen.getByLabelText(/full name/i), "Alice Johnson");
     await user.type(screen.getByLabelText(/university email/i), "alice@univ.edu");
     await user.type(screen.getByLabelText(/password/i), "Password123!");
-    await user.type(screen.getByLabelText(/roll number/i), "CS2026-001");
+    await user.type(screen.getByLabelText(/roll number/i), "UE268001");
     await user.click(screen.getByRole("button", { name: /submit for admin verification/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/registration submitted/i)).toBeInTheDocument();
       expect(screen.getByText(/pending approval/i)).toBeInTheDocument();
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/auth/register"),
+      expect.objectContaining({
+        method: "POST",
+        body: expect.stringContaining('"department":"Information Technology"'),
+      })
+    );
   });
 
   it("shows pending approval error when signing in before admin verification", async () => {

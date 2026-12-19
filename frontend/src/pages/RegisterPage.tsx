@@ -1,15 +1,36 @@
 import { AlertCircle, CheckCircle2, GraduationCap } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, apiRequest } from "../lib/api";
 import type { User } from "../types";
 
+const DEFAULT_DEPARTMENTS = ["Information Technology"];
+
 export function RegisterPage() {
   const [role, setRole] = useState<"student" | "faculty">("student");
+  const [allowedDepartments, setAllowedDepartments] = useState<string[]>(DEFAULT_DEPARTMENTS);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [department, setDepartment] = useState("Computer Science");
+  const [department, setDepartment] = useState(DEFAULT_DEPARTMENTS[0]);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<{ departments: string[] }>("/auth/registration-options")
+      .then((res) => {
+        if (!active || !res?.departments?.length) return;
+        setAllowedDepartments(res.departments);
+        setDepartment((prev) =>
+          res.departments.includes(prev) ? prev : res.departments[0]
+        );
+      })
+      .catch(() => {
+        // Keep safe default if options endpoint is unreachable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [rollNumber, setRollNumber] = useState("");
   const [yearOfStudy, setYearOfStudy] = useState(1);
   const [employeeId, setEmployeeId] = useState("");
@@ -187,14 +208,24 @@ export function RegisterPage() {
               <label htmlFor="department" className="mb-1 block text-sm font-medium text-slate-700">
                 Department
               </label>
-              <input
+              <select
                 id="department"
                 required
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                placeholder="Computer Science"
                 className="input-field"
-              />
+              >
+                {allowedDepartments.map((dept) => (
+                  <option key={dept} value={dept}>
+                    {dept}
+                  </option>
+                ))}
+              </select>
+              {allowedDepartments.length === 1 && (
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Currently open to {allowedDepartments[0]} students. More departments coming soon.
+                </p>
+              )}
             </div>
 
             {role === "student" ? (
