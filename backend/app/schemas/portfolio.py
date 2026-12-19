@@ -89,3 +89,47 @@ class StudentPortfolioOut(BaseModel):
     updated_at: datetime
     projects: list[ProjectOut] = Field(default_factory=list)
     achievements: list[AchievementOut] = Field(default_factory=list)
+
+
+class PeerAchievementOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    title: str
+    category: str
+    issuer: str
+    description: str
+    achieved_on: str | None = None
+
+
+class PeerStudentSummaryOut(BaseModel):
+    student_id: str
+    full_name: str
+    department: str
+    programme: str | None = None
+    year_of_study: int
+    headline: str
+    skills: list[str] = Field(default_factory=list)
+    avatar_url: str | None = None
+    github_url: str | None = None
+    linkedin_url: str | None = None
+    portfolio_url: str | None = None
+    project_count: int = 0
+    achievement_count: int = 0
+
+
+class PeerPortfolioOut(BaseModel):
+    student_id: str
+    full_name: str
+    department: str
+    programme: str | None = None
+    year_of_study: int
+    headline: str
+    bio: str
+    skills: list[str] = Field(default_factory=list)
+    avatar_url: str | None = None
+    github_url: str | None = None
+    linkedin_url: str | None = None
+    portfolio_url: str | None = None
+    projects: list[ProjectOut] = Field(default_factory=list)
+    achievements: list[PeerAchievementOut] = Field(default_factory=list)
