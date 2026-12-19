@@ -30,37 +30,42 @@ type Dashboard = { catalog: Catalog; entries: { entry: Entry; author: string }[]
 
 const GROUP_STYLES: Record<
   string,
-  { icon: typeof Users; desc: string; placeholder: string; badge: string }
+  { icon: typeof Users; desc: string; placeholder: string; badge: string; image: string }
 > = {
   "Open Source & GSoC": {
     icon: GitBranch,
     desc: "GSoC, Outreachy, open-source PRs & maintainer roles.",
     placeholder: "e.g. Selected for Google Summer of Code 2026 with...",
     badge: "bg-emerald-50 text-emerald-700 ring-emerald-200/80",
+    image: "/assets/campus-print.png",
   },
   "Startups & Innovation": {
     icon: Rocket,
     desc: "Student startups, patents, incubation & industry collabs.",
     placeholder: "e.g. Founded a campus SaaS startup / filed a patent for...",
     badge: "bg-amber-50 text-amber-700 ring-amber-200/80",
+    image: "/assets/startups-print.png",
   },
   "Research & Publications": {
     icon: FlaskConical,
     desc: "Papers, M.Tech/PhD theses, grants, labs & conferences.",
     placeholder: "e.g. Published in IEEE/MDPI... Our methodology and findings...",
     badge: "bg-indigo-50 text-indigo-700 ring-indigo-200/80",
+    image: "/assets/research-print.png",
   },
   "Awards & Academics": {
     icon: Award,
     desc: "Hackathons, scholarships, fellowships, honours & certs.",
     placeholder: "e.g. Won 1st place at Smart India Hackathon for...",
     badge: "bg-rose-50 text-rose-700 ring-rose-200/80",
+    image: "/assets/campus-print.png",
   },
   "Events & Campus Life": {
     icon: Users,
     desc: "Clubs, fests, workshops, sports, NSS & student council.",
     placeholder: "e.g. On 12 March, our robotics club hosted a workshop...",
     badge: "bg-teal-50 text-teal-700 ring-teal-200/80",
+    image: "/assets/clubs-print.png",
   },
 };
 
@@ -162,29 +167,36 @@ export function ContributionsPage() {
 
   return (
     <Layout>
-      {/* Clean Header */}
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700">
-            <Newspaper className="h-3.5 w-3.5" />
-            Annual Department Newsletter
+      {/* Header with Illustrated Background */}
+      <section className="mb-5 flex overflow-hidden rounded-2xl bg-slate-900 text-white shadow-sm">
+        <div className="flex flex-1 flex-wrap items-center justify-between gap-4 p-6">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-300">
+              <Newspaper className="h-3.5 w-3.5" />
+              Annual Department Newsletter
+            </div>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight">
+              {admin ? "Submission Review" : "Newsletter Contributions"}
+            </h1>
+            <p className="mt-1 max-w-xl text-sm text-slate-200">
+              {admin
+                ? "Review submitted stories. Approve entries for the annual edition, or return with feedback."
+                : "Pick the category that fits your story, save a draft anytime, and submit for editorial review."}
+            </p>
           </div>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
-            {admin ? "Submission Review" : "Newsletter Contributions"}
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {admin
-              ? "Review submitted stories. Approve entries for the annual edition, or return with feedback."
-              : "Pick the category that fits your story, save a draft anytime, and submit for editorial review."}
-          </p>
+          {admin && (
+            <Link className="btn-primary !bg-white !text-slate-900 hover:!bg-teal-50" to="/admin/newsletters">
+              <Newspaper className="h-4 w-4" />
+              Newsletter Editions
+            </Link>
+          )}
         </div>
-        {admin && (
-          <Link className="btn-primary" to="/admin/newsletters">
-            <Newspaper className="h-4 w-4" />
-            Newsletter Editions
-          </Link>
-        )}
-      </div>
+        <img
+          alt=""
+          className="hidden w-1/3 max-w-xs object-cover md:block"
+          src={GROUP_STYLES[activeGroup]?.image || "/assets/clubs-print.png"}
+        />
+      </section>
 
       {/* Segregated Category Cards (each card owns its own + Submit button) */}
       {!admin && !draft && groups.length > 0 && (
@@ -482,9 +494,8 @@ export function ContributionsPage() {
                         {entry.section} · {entry.academic_year}
                       </span>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1 ring-inset ${
-                          STATUS_STYLES[entry.status] || STATUS_STYLES.draft
-                        }`}
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ring-1 ring-inset ${STATUS_STYLES[entry.status] || STATUS_STYLES.draft
+                          }`}
                       >
                         {entry.status}
                       </span>
