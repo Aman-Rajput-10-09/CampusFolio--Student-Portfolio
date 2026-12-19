@@ -49,17 +49,17 @@ export function AvatarPicker({
             : "grid grid-cols-4 gap-2.5 sm:grid-cols-6"
         }
       >
-        {AVATAR_PRESETS.map((preset) => {
+        {AVATAR_PRESETS.map((preset, index) => {
           const selected = value === preset.url;
           return (
             <button
               key={preset.id}
               type="button"
               onClick={() => onChange(preset.url)}
-              aria-label={`Choose ${preset.label} avatar`}
+              aria-label={`Choose avatar option ${index + 1}`}
               aria-pressed={selected}
               className={
-                "group relative flex flex-col items-center rounded-xl border p-1.5 transition focus:outline-none focus:ring-2 focus:ring-brand-500 " +
+                "group relative flex items-center justify-center rounded-xl border p-1.5 transition focus:outline-none focus:ring-2 focus:ring-brand-500 " +
                 (selected
                   ? "border-brand-600 bg-brand-50 shadow-sm ring-1 ring-brand-500"
                   : "border-slate-200 bg-white hover:border-brand-300 hover:bg-slate-50")
@@ -67,7 +67,7 @@ export function AvatarPicker({
             >
               <img
                 src={preset.url}
-                alt={preset.label}
+                alt={`Avatar option ${index + 1}`}
                 className={
                   compact
                     ? "h-10 w-10 rounded-full object-cover"
@@ -77,11 +77,6 @@ export function AvatarPicker({
               {selected && (
                 <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-white shadow ring-2 ring-white">
                   <Check className="h-3 w-3" />
-                </span>
-              )}
-              {!compact && (
-                <span className="mt-1 text-[10px] font-medium text-slate-600">
-                  {preset.label}
                 </span>
               )}
             </button>

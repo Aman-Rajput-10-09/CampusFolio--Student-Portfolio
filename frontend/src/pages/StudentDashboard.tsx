@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { AvatarPicker } from "../components/AvatarPicker";
+import { isUploadedPhoto } from "../lib/avatars";
 import { Layout } from "../components/Layout";
 import { ApiError, apiRequest, getStoredToken } from "../lib/api";
 import type { Achievement, Project, StudentPortfolio } from "../types";
@@ -49,30 +50,49 @@ function ProfileFields({
   const [preview, setPreview] = useState("");
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
   const displaySrc = preview || (selectedAvatar !== undefined ? selectedAvatar : profile.avatar_url);
+  const hasUploadedPhoto = Boolean(preview) || isUploadedPhoto(selectedAvatar !== undefined ? selectedAvatar : profile.avatar_url);
   return <>
     <div className="space-y-4 rounded-xl bg-brand-50/70 p-4">
       <div className="flex items-center gap-4">
         <Avatar name={profile.full_name} src={displaySrc} size={72} />
         <div>
           <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-brand-700 focus-within:underline">
-            <Camera size={17} />Choose photo
+            <Camera size={17} />{hasUploadedPhoto ? "Change photo" : "Choose photo"}
             <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={e => {
               const file = e.target.files?.[0];
               if (file) { onPhoto(file); setPreview(URL.createObjectURL(file)); }
             }} />
           </label>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">Upload a photo or pick one of the illustrated avatars below.</p>
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">
+            {hasUploadedPhoto
+              ? "Your uploaded photo is active."
+              : "Upload a photo or pick one of the illustrated avatars below."}
+          </p>
+          {hasUploadedPhoto && (
+            <button
+              type="button"
+              onClick={() => {
+                if (preview) { URL.revokeObjectURL(preview); setPreview(""); }
+                onPhoto(undefined);
+                onSelectAvatar(null);
+              }}
+              className="mt-1.5 text-xs font-semibold text-slate-600 hover:text-rose-700"
+            >
+              Remove photo
+            </button>
+          )}
         </div>
       </div>
-      <AvatarPicker
-        compact
-        value={preview ? null : (selectedAvatar !== undefined ? selectedAvatar : profile.avatar_url)}
-        onChange={url => {
-          if (preview) { URL.revokeObjectURL(preview); setPreview(""); }
-          onPhoto(undefined);
-          onSelectAvatar(url);
-        }}
-      />
+      {!hasUploadedPhoto && (
+        <AvatarPicker
+          compact
+          value={selectedAvatar !== undefined ? selectedAvatar : profile.avatar_url}
+          onChange={url => {
+            onPhoto(undefined);
+            onSelectAvatar(url);
+          }}
+        />
+      )}
     </div>
     <label className="block">Headline<input name="headline" defaultValue={profile.headline} className="input-field" maxLength={200} placeholder="Robotics student and open-source contributor" /></label>
     <label className="block">Bio<textarea name="bio" defaultValue={profile.bio} rows={3} className="input-field" maxLength={3000} placeholder="What interests you? What are you building?" /></label>
@@ -196,16 +216,18 @@ function EditorDialog({ mode, profile, close, saved }: {
   };
   return <dialog ref={dialog} aria-labelledby="editor-title" className="portfolio-dialog"
     onCancel={e => { e.preventDefault(); if (!busy) close(); }}>
-    <form onSubmit={submit} className="flex max-h-[92dvh] flex-col">
-      <header className="flex items-center justify-between border-b px-6 py-4">
+    <form onSubmit={submit} className="flex max-h-[90dvh] flex-col overflow-hidden">
+      <header className="flex shrink-0 items-center justify-between border-b bg-white px-6 py-4">
         <h2 className="text-xl font-bold" id="editor-title">{titles[mode]}</h2>
         <button type="button" disabled={busy} onClick={close} aria-label="Close" className="p-1"><X size={20}/></button>
       </header>
-      <fieldset disabled={busy} className="min-h-0 min-w-0 space-y-4 overflow-y-auto p-6">
-        {mode === "profile" ? <ProfileFields profile={profile} onPhoto={setPhoto} selectedAvatar={selectedAvatar} onSelectAvatar={setSelectedAvatar} /> : <EntryFields mode={mode} />}
-      </fieldset>
-      {error && <p role="alert" className="px-6 pb-3 text-sm text-rose-700">{error}</p>}
-      <footer className="flex flex-wrap items-center justify-end gap-2 border-t p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        <fieldset disabled={busy} className="min-w-0 space-y-4 border-0 p-0 pb-4">
+          {mode === "profile" ? <ProfileFields profile={profile} onPhoto={setPhoto} selectedAvatar={selectedAvatar} onSelectAvatar={setSelectedAvatar} /> : <EntryFields mode={mode} />}
+        </fieldset>
+      </div>
+      {error && <p role="alert" className="shrink-0 bg-white px-6 pb-3 text-sm text-rose-700">{error}</p>}
+      <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t bg-white p-4">
         <button type="button" disabled={busy} className="mr-auto px-2 text-sm font-medium" onClick={close}>Cancel</button>
         {busy ? <span role="status">Saving…</span> : mode === "profile" ?
           <button className="btn-primary"><Check size={16}/>Save changes</button> : <>

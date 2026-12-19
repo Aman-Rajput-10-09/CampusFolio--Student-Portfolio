@@ -28,6 +28,13 @@ export function getFallbackAvatar(seed: string): string {
   return AVATAR_PRESETS[hash % AVATAR_PRESETS.length].url;
 }
 
+export function isUploadedPhoto(url?: string | null): boolean {
+  if (!url) return false;
+  return url.startsWith("/uploads/") || url.startsWith("blob:") || (
+    (url.startsWith("http://") || url.startsWith("https://")) && !url.includes("/assets/portraits/")
+  );
+}
+
 export function getRandomAvatar(currentUrl?: string | null): string {
   const candidates = AVATAR_PRESETS.filter((p) => p.url !== currentUrl);
   const pool = candidates.length > 0 ? candidates : AVATAR_PRESETS;

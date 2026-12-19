@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Avatar } from "./Avatar";
 import { AvatarPicker } from "./AvatarPicker";
+import { isUploadedPhoto } from "../lib/avatars";
 
 const tasks: Record<string, string> = {
   "/campus": "Browse projects, internships and achievements shared by students.",
@@ -173,16 +174,31 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <div>
                   <div className="text-sm font-bold text-slate-900">{user.full_name}</div>
                   <div className="text-xs capitalize text-slate-500">
-                    {user.role} • {avatarDraft ? "Custom avatar selected" : "Auto-assigned avatar"}
+                    {user.role} • {isUploadedPhoto(avatarDraft) ? "Uploaded photo" : avatarDraft ? "Custom avatar selected" : "Auto-assigned avatar"}
                   </div>
                 </div>
               </div>
 
-              <AvatarPicker
-                value={avatarDraft}
-                onChange={setAvatarDraft}
-                title="Pick an avatar"
-              />
+              {isUploadedPhoto(avatarDraft) ? (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-center">
+                  <p className="text-xs text-slate-600">
+                    You already have an uploaded profile photo. Remove it if you want to switch to an illustrated avatar.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAvatarDraft(null)}
+                    className="btn-secondary mt-3 !py-1.5 text-xs"
+                  >
+                    Remove uploaded photo
+                  </button>
+                </div>
+              ) : (
+                <AvatarPicker
+                  value={avatarDraft}
+                  onChange={setAvatarDraft}
+                  title="Pick an avatar"
+                />
+              )}
 
               {avatarError && (
                 <p role="alert" className="text-xs font-medium text-rose-700">
