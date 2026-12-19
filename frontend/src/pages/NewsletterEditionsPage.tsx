@@ -14,6 +14,7 @@ import { useNavigate } from "react-router-dom";
 import { SectionLibrary } from "../components/SectionLibrary";
 import type { Catalog } from "./ContributionsPage";
 import { Layout } from "../components/Layout";
+import { Pagination } from "../components/Pagination";
 import { ApiError, apiRequest, getStoredToken } from "../lib/api";
 import type { StudioEdition, StudioEditionSummary } from "../types/studio";
 
@@ -54,7 +55,13 @@ export function NewsletterEditionsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 9;
   const [showAnnualModal, setShowAnnualModal] = useState(false);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter]);
 
   // Create modal state
   const [title, setTitle] = useState("I.T. Annual Newsletter 2026–27");
@@ -330,8 +337,9 @@ export function NewsletterEditionsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((ed) => (
+        <>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {filtered.slice((page - 1) * pageSize, page * pageSize).map((ed) => (
             <div
               key={ed.id}
               className="card flex flex-col justify-between overflow-hidden transition hover:shadow-md"
@@ -396,7 +404,15 @@ export function NewsletterEditionsPage() {
               </div>
             </div>
           ))}
-        </div>
+          </div>
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={filtered.length}
+            onPageChange={(next) => { setPage(next); window.scrollTo(0, 0); }}
+            className="mt-5"
+          />
+        </>
       )}
 
       {/* Annual issue builder */}

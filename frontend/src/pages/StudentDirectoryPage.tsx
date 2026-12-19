@@ -2,6 +2,7 @@ import { Award, ExternalLink, FolderGit2, Github, Linkedin, Search, Users, X } f
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { Layout } from "../components/Layout";
+import { Pagination } from "../components/Pagination";
 import { apiRequest } from "../lib/api";
 
 interface PeerSummary {
@@ -47,7 +48,13 @@ export function StudentDirectoryPage() {
   const [department, setDepartment] = useState("");
   const [year, setYear] = useState("");
   const [skill, setSkill] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 12;
   const [selected, setSelected] = useState<PeerPortfolio | null>(null);
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, department, year, skill]);
 
   const loadPeers = useCallback(async () => {
     setLoading(true);
@@ -178,8 +185,9 @@ export function StudentDirectoryPage() {
           No students match your search yet.
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {peers.map((p) => (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {peers.slice((page - 1) * pageSize, page * pageSize).map((p) => (
             <article
               key={p.student_id}
               className="card flex flex-col justify-between p-4 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
@@ -236,8 +244,16 @@ export function StudentDirectoryPage() {
                 </button>
               </div>
             </article>
-          ))}
-        </div>
+            ))}
+          </div>
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={peers.length}
+            onPageChange={(next) => { setPage(next); window.scrollTo(0, 0); }}
+            className="mt-5"
+          />
+        </>
       )}
 
       {/* Privacy-safe Peer Portfolio Modal */}

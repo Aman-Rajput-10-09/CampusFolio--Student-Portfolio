@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { Layout } from "../components/Layout";
+import { Pagination } from "../components/Pagination";
 import { apiRequest } from "../lib/api";
 import type { StudentPortfolio, StudentSummary } from "../types";
 
@@ -14,7 +15,13 @@ export function FacultyDashboard() {
   const [year, setYear] = useState("");
   const [minCgpa, setMinCgpa] = useState("");
   const [skill, setSkill] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 12;
   const [selected, setSelected] = useState<StudentPortfolio | null>(null);
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, department, year, minCgpa, skill]);
 
   const loadStudents = useCallback(async () => {
     setLoading(true);
@@ -175,8 +182,9 @@ export function FacultyDashboard() {
           <p className="mt-2 text-sm text-slate-500">No active students match your filters.</p>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {students.map((s) => (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {students.slice((page - 1) * pageSize, page * pageSize).map((s) => (
             <article
               key={s.student_id}
               className="card flex flex-col justify-between p-4 transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
@@ -240,8 +248,16 @@ export function FacultyDashboard() {
                 </button>
               </div>
             </article>
-          ))}
-        </div>
+            ))}
+          </div>
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={students.length}
+            onPageChange={(next) => { setPage(next); window.scrollTo(0, 0); }}
+            className="mt-5"
+          />
+        </>
       )}
 
       {/* Upgraded Portfolio Detail Modal */}

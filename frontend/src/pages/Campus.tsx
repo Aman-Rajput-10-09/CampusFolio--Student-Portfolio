@@ -1,4 +1,5 @@
 import { Avatar } from "../components/Avatar";
+import { Pagination } from "../components/Pagination";
 import { Search, ArrowUpRight, Award, Briefcase, Code2, Megaphone, Plus, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -206,11 +207,13 @@ export function CampusFeed() {
           No posts here yet. {(query || topic !== "all") && <button className="text-brand-700 underline" onClick={reset}>See all posts</button>}
         </div>}
         {data?.posts.map(post => <FeedCard key={post.kind + post.id} post={post} />)}
-        {(page > 1 || data?.has_more) && <div className="flex items-center justify-between text-sm">
-          <button disabled={page === 1} className="btn-secondary" onClick={() => go(page - 1)}>Newer</button>
-          Page {page}
-          <button disabled={!data?.has_more} className="btn-secondary" onClick={() => go(page + 1)}>Older</button>
-        </div>}
+        <Pagination
+          page={page}
+          hasMore={data?.has_more}
+          onPageChange={go}
+          prevLabel="Newer"
+          nextLabel="Older"
+        />
       </div>
       <FeedAside viewer={data?.viewer} />
     </div>
@@ -279,12 +282,23 @@ export function NoticeBoard() {
   const staff = user?.role === "admin" || user?.role === "faculty";
   const [writing, setWriting] = useState(false);
   const [message, setMessage] = useState("");
+  const [page, setPage] = useState(1);
+  const noticesPerPage = 6;
   const { data, refresh, failed } = useCampusData<Notice[]>("/campus/notices");
   const visible = useVisibleNotices(data);
+  const totalPages = Math.max(1, Math.ceil(visible.length / noticesPerPage));
+  const safePage = Math.min(page, totalPages);
+  const pageItems = visible.slice((safePage - 1) * noticesPerPage, safePage * noticesPerPage);
   const { hash } = useLocation();
   useEffect(() => {
-    if (hash && data) document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: "center" });
-  }, [hash, !!data]);
+    if (hash && visible.length) {
+      const idx = visible.findIndex(item => item.id === hash.slice(1));
+      if (idx >= 0) {
+        setPage(Math.floor(idx / noticesPerPage) + 1);
+        requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: "center" }));
+      }
+    }
+  }, [hash, visible.length]);
   const remove = async (item: Notice) => {
     if (!window.confirm("Remove this notice for everyone?")) return;
     try {
@@ -308,7 +322,7 @@ export function NoticeBoard() {
       <Refresh failed={failed} refresh={refresh} />
       {!data && !failed && <p role="status">Loading notices…</p>}
       {data && !visible.length && <div className="card p-8 text-center text-slate-600">No active notices. Expired announcements disappear automatically.</div>}
-      {visible.map(item => <article id={item.id} key={item.id} className="card scroll-mt-36 break-words p-6 target:ring-2 target:ring-brand-500">
+      {pageItems.map(item => <article id={item.id} key={item.id} className="card scroll-mt-36 break-words p-6 target:ring-2 target:ring-brand-500">
         <h2 className="text-xl font-bold">{item.title}</h2>
         <p className="my-4 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{item.body}</p>
         <footer className="flex flex-wrap items-end justify-between gap-3 border-t pt-4 text-xs text-slate-600">
@@ -321,6 +335,12 @@ export function NoticeBoard() {
           </div>
         </footer>
       </article>)}
+      <Pagination
+        page={safePage}
+        pageSize={noticesPerPage}
+        totalItems={visible.length}
+        onPageChange={(next) => { setPage(next); window.scrollTo(0, 0); }}
+      />
     </div>
   </Layout>;
 }

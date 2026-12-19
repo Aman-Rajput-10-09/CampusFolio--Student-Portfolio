@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { Layout } from "../components/Layout";
+import { Pagination } from "../components/Pagination";
 import { StatusBadge } from "../components/StatusBadge";
 import { apiRequest } from "../lib/api";
 import type { AccountStatus, AdminStats, User, UserRole } from "../types";
@@ -33,7 +34,13 @@ export function AdminDashboard() {
   const [statusFilter, setStatusFilter] = useState<AccountStatus | "">("pending_approval");
   const [roleFilter, setRoleFilter] = useState<UserRole | "">("");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, roleFilter, search]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -286,7 +293,7 @@ export function AdminDashboard() {
                     </td>
                   </tr>
                 ) : (
-                  users.map((u) => (
+                  users.slice((page - 1) * pageSize, page * pageSize).map((u) => (
                     <tr key={u.id} className="transition hover:bg-slate-50/80">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
@@ -382,6 +389,13 @@ export function AdminDashboard() {
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={users.length}
+            onPageChange={setPage}
+            className="mt-3"
+          />
         </div>
 
         {/* Right Side Panel: Ratio & Quick Actions */}
