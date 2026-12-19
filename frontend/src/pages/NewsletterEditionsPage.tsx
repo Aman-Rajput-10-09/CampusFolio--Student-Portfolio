@@ -35,6 +35,9 @@ type Coverage = {
   faculty: number;
   missing_cgpa: number;
   skipped_projects: number;
+  data_scope?: "all" | "this_year" | "custom";
+  date_from?: string | null;
+  date_to?: string | null;
   sections: Record<string, Story[]>;
 };
 type Contribution = { details?: Record<string, string>; photo?: string; section: string; title: string; credit: string; body: string };
@@ -59,6 +62,9 @@ export function NewsletterEditionsPage() {
   const [department, setDepartment] = useState("Information Technology");
   const [themeKey, setThemeKey] = useState("campus");
   const [places, setPlaces] = useState(3);
+  const [dataScope, setDataScope] = useState<"this_year" | "all" | "custom">("this_year");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [coverage, setCoverage] = useState<Coverage | null>(null);
   const [step, setStep] = useState(1);
   const builder = useRef<HTMLDialogElement>(null);
@@ -173,7 +179,14 @@ export function NewsletterEditionsPage() {
       setReviewing(true);
       setError(null);
       try {
-        const query = new URLSearchParams({ department, academic_year: academicYear, academic_places: String(places) });
+        const query = new URLSearchParams({
+          department,
+          academic_year: academicYear,
+          academic_places: String(places),
+          data_scope: dataScope,
+        });
+        if (dataScope === "custom" && dateFrom) query.set("date_from", dateFrom);
+        if (dataScope === "custom" && dateTo) query.set("date_to", dateTo);
         setCoverage(await apiRequest<Coverage>(`/admin/studio/coverage?${query}`));
         setStep(2);
         setShowAll([]);
@@ -207,6 +220,9 @@ export function NewsletterEditionsPage() {
           assignments,
           featured,
           excluded,
+          data_scope: dataScope,
+          date_from: dataScope === "custom" && dateFrom ? dateFrom : null,
+          date_to: dataScope === "custom" && dateTo ? dateTo : null,
         }),
       });
       navigate(`/admin/newsletters/studio/${created.id}`);
@@ -401,6 +417,80 @@ export function NewsletterEditionsPage() {
             </div>
             <div key={step} className="min-h-0 space-y-4 overflow-y-auto p-5">
             {step === 1 && <>
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Which data should this newsletter include?
+              </p>
+              <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
+                {[
+                  {
+                    value: "this_year" as const,
+                    label: "This academic year",
+                    desc: `Only ${academicYear || "current year"} records`,
+                  },
+                  {
+                    value: "all" as const,
+                    label: "All data",
+                    desc: "Include older & current records",
+                  },
+                  {
+                    value: "custom" as const,
+                    label: "Custom date range",
+                    desc: "Choose start and end dates",
+                  },
+                ].map((opt) => {
+                  const active = dataScope === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      disabled={reviewing || creating}
+                      onClick={() => { setDataScope(opt.value); setCoverage(null); }}
+                      aria-pressed={active}
+                      className={
+                        "rounded-lg border px-3 py-2 text-left transition " +
+                        (active
+                          ? "border-brand-600 bg-white shadow-sm ring-1 ring-brand-500"
+                          : "border-slate-200 bg-white/70 hover:border-brand-300")
+                      }
+                    >
+                      <span className="block text-xs font-bold text-slate-900">{opt.label}</span>
+                      <span className="block text-[11px] text-slate-500">{opt.desc}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {dataScope === "custom" && (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="annual-date-from" className="mb-1 block text-xs font-medium text-slate-700">
+                      From date
+                    </label>
+                    <input
+                      id="annual-date-from"
+                      type="date"
+                      value={dateFrom}
+                      disabled={reviewing || creating}
+                      onChange={(e) => { setDateFrom(e.target.value); setCoverage(null); }}
+                      className="input-field !py-1.5 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="annual-date-to" className="mb-1 block text-xs font-medium text-slate-700">
+                      To date
+                    </label>
+                    <input
+                      id="annual-date-to"
+                      type="date"
+                      value={dateTo}
+                      disabled={reviewing || creating}
+                      onChange={(e) => { setDateTo(e.target.value); setCoverage(null); }}
+                      className="input-field !py-1.5 text-xs"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
             <p className="text-sm text-slate-600">Use the department name and academic year from submissions. Next you’ll see matching stories and active profiles. You can choose what to include.</p>
             {coverage && <p className="rounded-lg bg-amber-50 p-3 text-sm">Changing department, year or honours places starts a new review. Check any stories you added yourself before continuing.</p>}
             <div className="grid gap-3 sm:grid-cols-2">
@@ -475,7 +565,7 @@ export function NewsletterEditionsPage() {
             {step === 2 && coverage && (
               <div className="space-y-3">
                 <div className="rounded-xl bg-slate-900 p-4 text-sm text-white">
-                  <p>{department} · {academicYear}</p>
+                  <p>{department} · {academicYear} · {coverage.date_from && coverage.date_to ? `${coverage.date_from} to ${coverage.date_to}` : coverage.date_from ? `From ${coverage.date_from}` : coverage.date_to ? `Up to ${coverage.date_to}` : "All dates"}</p>
                   <strong>{coverage.students} students · {coverage.faculty} faculty</strong>
                   <p className="mt-1 text-xs text-slate-300">
                     {coverage.approved_count || 0} approved submissions · {coverage.skipped_projects} projects skipped for missing or invalid links · {approved.length} approved entries · {featured.length} leads
