@@ -127,6 +127,7 @@ async def upload_my_avatar(
     url = await _save_image(file)
     profile = await get_student_profile_by_user(db, current_user.id)
     profile.avatar_url = url
+    current_user.avatar_url = url
     await db.commit()
     refreshed = await get_student_profile_by_user(db, current_user.id)
     return serialize_portfolio(refreshed)

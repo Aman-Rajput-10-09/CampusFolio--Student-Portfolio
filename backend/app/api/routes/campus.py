@@ -91,11 +91,15 @@ async def feed(
                         achieved_on=award.achieved_on)
         posts.append(post)
     viewer = None
-    if user.role != UserRole.ADMIN:
+    if user.role == UserRole.ADMIN:
+        viewer = dict(avatar_url=user.avatar_url, department="Administration")
+    else:
         model = StudentProfile if user.role == UserRole.STUDENT else FacultyProfile
         row = (await db.execute(select(model.avatar_url, model.department).where(model.user_id == user.id))).first()
         if row:
-            viewer = dict(avatar_url=row.avatar_url, department=row.department)
+            viewer = dict(avatar_url=row.avatar_url or user.avatar_url, department=row.department)
+        else:
+            viewer = dict(avatar_url=user.avatar_url, department=user.role.value.title())
     return {"posts": posts, "has_more": len(rows) > size, "viewer": viewer}
 
 

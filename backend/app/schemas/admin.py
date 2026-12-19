@@ -24,6 +24,7 @@ class AdminUserOut(BaseModel):
     created_at: datetime
     department: str | None = None
     identifier: str | None = None  # roll_number for student, employee_id for faculty
+    avatar_url: str | None = None
 
 
 class AdminStatsOut(BaseModel):

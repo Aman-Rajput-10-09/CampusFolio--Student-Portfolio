@@ -42,6 +42,10 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=128)
 
 
+class AvatarUpdateRequest(BaseModel):
+    avatar_url: str | None = Field(default=None, max_length=500)
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -50,6 +54,7 @@ class UserOut(BaseModel):
     full_name: str
     role: UserRole
     status: AccountStatus
+    avatar_url: str | None = None
     rejection_reason: str | None = None
     verified_at: datetime | None = None
     created_at: datetime

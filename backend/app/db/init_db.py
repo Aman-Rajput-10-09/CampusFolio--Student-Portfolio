@@ -16,6 +16,9 @@ async def init_db() -> None:
         columns = await conn.run_sync(lambda db: inspect(db).get_columns("student_profiles"))
         if not any(column["name"] == "programme" for column in columns):
             await conn.execute(text("ALTER TABLE student_profiles ADD COLUMN programme VARCHAR(32)"))
+        user_columns = await conn.run_sync(lambda db: inspect(db).get_columns("users"))
+        if not any(column["name"] == "avatar_url" for column in user_columns):
+            await conn.execute(text("ALTER TABLE users ADD COLUMN avatar_url VARCHAR(500)"))
         for model in (Project, Achievement):
             table = model.__table__
             columns = await conn.run_sync(lambda db: inspect(db).get_columns(table.name))

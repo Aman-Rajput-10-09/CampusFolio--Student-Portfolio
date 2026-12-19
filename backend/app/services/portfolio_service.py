@@ -80,6 +80,8 @@ async def update_student_portfolio(
 
     for field, value in data.items():
         setattr(profile, field, value)
+    if "avatar_url" in data:
+        user.avatar_url = data["avatar_url"]
 
     await db.flush()
     await reindex_student_documents(db, profile.id)

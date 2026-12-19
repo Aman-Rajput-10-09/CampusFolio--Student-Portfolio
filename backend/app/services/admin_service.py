@@ -12,12 +12,15 @@ from app.schemas.admin import AdminStatsOut, AdminStatusUpdateRequest, AdminUser
 def _to_admin_user_out(user: User) -> AdminUserOut:
     department: str | None = None
     identifier: str | None = None
+    avatar_url: str | None = user.avatar_url
     if user.role == UserRole.STUDENT and user.student_profile is not None:
         department = user.student_profile.department
         identifier = user.student_profile.roll_number
+        avatar_url = user.student_profile.avatar_url or avatar_url
     elif user.role == UserRole.FACULTY and user.faculty_profile is not None:
         department = user.faculty_profile.department
         identifier = user.faculty_profile.employee_id
+        avatar_url = user.faculty_profile.avatar_url or avatar_url
 
     return AdminUserOut(
         id=user.id,
@@ -30,6 +33,7 @@ def _to_admin_user_out(user: User) -> AdminUserOut:
         created_at=user.created_at,
         department=department,
         identifier=identifier,
+        avatar_url=avatar_url,
     )
 
 
