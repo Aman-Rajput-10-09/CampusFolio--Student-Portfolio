@@ -1,6 +1,18 @@
-import { AlertCircle, CheckCircle2, GraduationCap } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  Lock,
+  Mail,
+  User as UserIcon,
+  UserCheck,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { AuthShell } from "../components/AuthShell";
 import { ApiError, apiRequest } from "../lib/api";
 import type { User } from "../types";
 
@@ -12,7 +24,16 @@ export function RegisterPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [department, setDepartment] = useState(DEFAULT_DEPARTMENTS[0]);
+  const [rollNumber, setRollNumber] = useState("");
+  const [yearOfStudy, setYearOfStudy] = useState(1);
+  const [employeeId, setEmployeeId] = useState("");
+  const [designation, setDesignation] = useState("Assistant Professor");
+  const [specialization, setSpecialization] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [createdUser, setCreatedUser] = useState<User | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -31,14 +52,6 @@ export function RegisterPage() {
       active = false;
     };
   }, []);
-  const [rollNumber, setRollNumber] = useState("");
-  const [yearOfStudy, setYearOfStudy] = useState(1);
-  const [employeeId, setEmployeeId] = useState("");
-  const [designation, setDesignation] = useState("Assistant Professor");
-  const [specialization, setSpecialization] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [createdUser, setCreatedUser] = useState<User | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,102 +94,115 @@ export function RegisterPage() {
 
   if (createdUser) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
-        <div className="card w-full max-w-md p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-            <CheckCircle2 className="h-6 w-6" />
+      <AuthShell
+        title="Registration Submitted"
+        subtitle="Your account request is now in the admin verification queue."
+        maxWidthClass="max-w-md"
+      >
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-8 text-center shadow-lg shadow-slate-900/5">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200">
+            <CheckCircle2 className="h-7 w-7" />
           </div>
-          <h1 className="mt-4 text-xl font-bold text-slate-900">Registration Submitted</h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Welcome, <span className="font-semibold text-slate-900">{createdUser.full_name}</span>.
-            Your <span className="capitalize">{createdUser.role}</span> account has been created
+          <p className="mt-4 text-sm leading-relaxed text-slate-600">
+            Welcome, <span className="font-bold text-slate-900">{createdUser.full_name}</span>.
+            Your <span className="capitalize font-medium">{createdUser.role}</span> account has been created
             with status{" "}
-            <span className="font-semibold text-amber-700">Pending Approval</span>.
+            <span className="inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
+              Pending Approval
+            </span>.
           </p>
-          <p className="mt-3 text-sm text-slate-500">
+          <p className="mt-3 text-xs leading-relaxed text-slate-500">
             Once an administrator verifies and activates your account, you will be able to sign in.
           </p>
-          <Link to="/login" className="btn-primary mt-6 w-full !py-2.5">
+          <Link to="/login" className="btn-primary mt-6 w-full !rounded-xl !py-2.5">
             Back to Sign in
+            <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
-      </div>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-lg">
-        <div className="mb-6 text-center">
-          <Link to="/" className="inline-flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white shadow">
-              <GraduationCap className="h-5 w-5" />
-            </div>
-            <span className="text-xl font-bold text-slate-900">CampusFolio</span>
-          </Link>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
-            Request an account
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Accounts start deactivated until approved by an administrator.
-          </p>
+    <AuthShell
+      title="Request an account"
+      subtitle="Accounts start pending approval until verified by an administrator."
+      maxWidthClass="max-w-xl"
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-lg shadow-slate-900/5 sm:p-7"
+      >
+        {/* Role Toggle Cards */}
+        <div className="grid grid-cols-2 gap-2.5">
+          {[
+            { id: "student" as const, label: "Student", desc: "Build your portfolio", icon: GraduationCap },
+            { id: "faculty" as const, label: "Faculty / Teacher", desc: "Discover & mentor talent", icon: UserCheck },
+          ].map(({ id, label, desc, icon: Icon }) => {
+            const active = role === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setRole(id)}
+                className={
+                  "flex items-center gap-2.5 rounded-xl border p-3 text-left transition " +
+                  (active
+                    ? "border-brand-600 bg-brand-50/70 ring-1 ring-brand-500"
+                    : "border-slate-200 bg-slate-50/60 hover:border-brand-300 hover:bg-white")
+                }
+              >
+                <span
+                  className={
+                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg " +
+                    (active ? "bg-brand-600 text-white" : "bg-white text-slate-500 ring-1 ring-slate-200")
+                  }
+                >
+                  <Icon className="h-4 w-4" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-bold text-slate-900">{label}</span>
+                  <span className="hidden truncate text-[11px] text-slate-500 sm:block">{desc}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        <form onSubmit={handleSubmit} className="card space-y-5 p-7">
-          <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1">
-            <button
-              type="button"
-              onClick={() => setRole("student")}
-              className={`rounded-md py-2 text-sm font-medium transition ${
-                role === "student"
-                  ? "bg-white text-brand-700 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Student
-            </button>
-            <button
-              type="button"
-              onClick={() => setRole("faculty")}
-              className={`rounded-md py-2 text-sm font-medium transition ${
-                role === "faculty"
-                  ? "bg-white text-brand-700 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Faculty / Teacher
-            </button>
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <span>{error}</span>
           </div>
+        )}
 
-          {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label htmlFor="full_name" className="mb-1 block text-sm font-medium text-slate-700">
-                Full name
-              </label>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label htmlFor="full_name" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Full name
+            </label>
+            <div className="relative">
+              <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 id="full_name"
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder={role === "student" ? "Alice Johnson" : "Dr. Priya Nair"}
-                className="input-field"
+                className="input-field !rounded-xl !py-2.5 !pl-10"
               />
             </div>
+          </div>
 
-            <div className="sm:col-span-2">
-              <label htmlFor="reg_email" className="mb-1 block text-sm font-medium text-slate-700">
-                University email
-              </label>
+          <div className="sm:col-span-2">
+            <label htmlFor="reg_email" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+              University email
+            </label>
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 id="reg_email"
                 type="email"
@@ -184,144 +210,155 @@ export function RegisterPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@university.edu"
-                className="input-field"
+                className="input-field !rounded-xl !py-2.5 !pl-10"
               />
             </div>
+          </div>
 
-            <div>
-              <label htmlFor="reg_pass" className="mb-1 block text-sm font-medium text-slate-700">
-                Password
-              </label>
+          <div>
+            <label htmlFor="reg_pass" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Password
+            </label>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 id="reg_pass"
-                type="password"
+                type={showPassword ? "text" : "password"}
                 required
                 minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Min 8 characters"
-                className="input-field"
+                className="input-field !rounded-xl !py-2.5 !pl-10 !pr-10"
               />
-            </div>
-
-            <div>
-              <label htmlFor="department" className="mb-1 block text-sm font-medium text-slate-700">
-                Department
-              </label>
-              <select
-                id="department"
-                required
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                className="input-field"
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide entry" : "Show entry"}
+                title={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 transition hover:text-slate-700"
               >
-                {allowedDepartments.map((dept) => (
-                  <option key={dept} value={dept}>
-                    {dept}
-                  </option>
-                ))}
-              </select>
-              {allowedDepartments.length === 1 && (
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Currently open to {allowedDepartments[0]} students. More departments coming soon.
-                </p>
-              )}
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
             </div>
+          </div>
 
-            {role === "student" ? (
-              <>
-                <div>
-                  <label htmlFor="roll" className="mb-1 block text-sm font-medium text-slate-700">
-                    Roll number
-                  </label>
-                  <input
-                    id="roll"
-                    required
-                    value={rollNumber}
-                    onChange={(e) => setRollNumber(e.target.value)}
-                    placeholder="CS2026-001"
-                    className="input-field"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="year" className="mb-1 block text-sm font-medium text-slate-700">
-                    Year of study
-                  </label>
-                  <select
-                    id="year"
-                    value={yearOfStudy}
-                    onChange={(e) => setYearOfStudy(Number(e.target.value))}
-                    className="input-field"
-                  >
-                    {[1, 2, 3, 4, 5, 6].map((y) => (
-                      <option key={y} value={y}>
-                        Year {y}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </>
-            ) : (
-              <>
-                <div>
-                  <label htmlFor="emp_id" className="mb-1 block text-sm font-medium text-slate-700">
-                    Employee ID
-                  </label>
-                  <input
-                    id="emp_id"
-                    required
-                    value={employeeId}
-                    onChange={(e) => setEmployeeId(e.target.value)}
-                    placeholder="FAC-204"
-                    className="input-field"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="designation"
-                    className="mb-1 block text-sm font-medium text-slate-700"
-                  >
-                    Designation
-                  </label>
-                  <input
-                    id="designation"
-                    value={designation}
-                    onChange={(e) => setDesignation(e.target.value)}
-                    placeholder="Associate Professor"
-                    className="input-field"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label
-                    htmlFor="specialization"
-                    className="mb-1 block text-sm font-medium text-slate-700"
-                  >
-                    Specialization
-                  </label>
-                  <input
-                    id="specialization"
-                    value={specialization}
-                    onChange={(e) => setSpecialization(e.target.value)}
-                    placeholder="Machine Learning, Distributed Systems"
-                    className="input-field"
-                  />
-                </div>
-              </>
+          <div>
+            <label htmlFor="department" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+              Department
+            </label>
+            <select
+              id="department"
+              required
+              value={department}
+              onChange={(e) => setDepartment(e.target.value)}
+              className="input-field !rounded-xl !py-2.5"
+            >
+              {allowedDepartments.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dept}
+                </option>
+              ))}
+            </select>
+            {allowedDepartments.length === 1 && (
+              <p className="mt-1 text-[11px] text-slate-500">
+                Currently open to {allowedDepartments[0]} students.
+              </p>
             )}
           </div>
 
-          <button type="submit" disabled={submitting} className="btn-primary w-full !py-2.5">
-            {submitting ? "Submitting..." : "Submit for Admin Verification"}
-          </button>
+          {role === "student" ? (
+            <>
+              <div>
+                <label htmlFor="roll" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Roll number
+                </label>
+                <input
+                  id="roll"
+                  required
+                  value={rollNumber}
+                  onChange={(e) => setRollNumber(e.target.value)}
+                  placeholder="UE268001"
+                  className="input-field !rounded-xl !py-2.5"
+                />
+              </div>
+              <div>
+                <label htmlFor="year" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Year of study
+                </label>
+                <select
+                  id="year"
+                  value={yearOfStudy}
+                  onChange={(e) => setYearOfStudy(Number(e.target.value))}
+                  className="input-field !rounded-xl !py-2.5"
+                >
+                  {[1, 2, 3, 4, 5, 6].map((y) => (
+                    <option key={y} value={y}>
+                      Year {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          ) : (
+            <>
+              <div>
+                <label htmlFor="emp_id" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Employee ID
+                </label>
+                <input
+                  id="emp_id"
+                  required
+                  value={employeeId}
+                  onChange={(e) => setEmployeeId(e.target.value)}
+                  placeholder="FAC-204"
+                  className="input-field !rounded-xl !py-2.5"
+                />
+              </div>
+              <div>
+                <label htmlFor="designation" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Designation
+                </label>
+                <input
+                  id="designation"
+                  value={designation}
+                  onChange={(e) => setDesignation(e.target.value)}
+                  placeholder="Associate Professor"
+                  className="input-field !rounded-xl !py-2.5"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="specialization" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Specialization
+                </label>
+                <input
+                  id="specialization"
+                  value={specialization}
+                  onChange={(e) => setSpecialization(e.target.value)}
+                  placeholder="Machine Learning, Distributed Systems"
+                  className="input-field !rounded-xl !py-2.5"
+                />
+              </div>
+            </>
+          )}
+        </div>
 
-          <p className="text-center text-sm text-slate-600">
-            Already verified?{" "}
-            <Link to="/login" className="font-semibold text-brand-600 hover:text-brand-700">
-              Sign in
-            </Link>
-          </p>
-        </form>
-      </div>
-    </div>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="btn-primary w-full !rounded-xl !py-2.5 text-sm font-semibold shadow-sm"
+        >
+          {submitting ? "Submitting..." : "Submit for Admin Verification"}
+          {!submitting && <ArrowRight className="h-4 w-4" />}
+        </button>
+
+        <div className="border-t border-slate-100 pt-4 text-center text-sm text-slate-600">
+          Already verified?{" "}
+          <Link to="/login" className="font-semibold text-brand-700 hover:underline">
+            Sign in
+          </Link>
+        </div>
+      </form>
+    </AuthShell>
   );
 }
