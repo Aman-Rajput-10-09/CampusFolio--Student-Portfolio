@@ -110,8 +110,9 @@ function ProfileFields({
     <label className="block">Skills, separated by commas<input name="skills" className="input-field" defaultValue={profile.skills.join(", ")} placeholder="Python, React, PostgreSQL" /></label>
     <label className="block">Experience and research<textarea name="summary" rows={3} maxLength={4000} className="input-field" defaultValue={profile.resume_summary} /></label>
     <div className="grid gap-4 sm:grid-cols-2">
-      <label>GitHub URL<input name="github" defaultValue={profile.github_url || ""} className="input-field" placeholder="https://github.com/…" /></label>
-      <label>LinkedIn URL<input name="linkedin" defaultValue={profile.linkedin_url || ""} className="input-field" placeholder="https://linkedin.com/in/…" /></label>
+      <label>GitHub URL<input type="url" name="github" defaultValue={profile.github_url || ""} className="input-field" placeholder="https://github.com/…" /></label>
+      <label>LinkedIn URL<input type="url" name="linkedin" defaultValue={profile.linkedin_url || ""} className="input-field" placeholder="https://linkedin.com/in/…" /></label>
+      <label className="sm:col-span-2">Portfolio / Personal Website<input type="url" name="website" defaultValue={profile.portfolio_url || ""} className="input-field" placeholder="https://yourwebsite.com" /></label>
     </div>
   </>;
 }
@@ -193,6 +194,7 @@ function EditorDialog({ mode, profile, close, saved }: {
             year_of_study: Number(read("year")), cgpa: read("cgpa") ? Number(read("cgpa")) : null,
             headline: read("headline"), bio: read("bio"), skills: splitList(read("skills")),
             github_url: read("github") || null, linkedin_url: read("linkedin") || null,
+            portfolio_url: read("website") || null,
             resume_summary: read("summary"),
             ...(selectedAvatar !== undefined && !photo ? { avatar_url: selectedAvatar } : {}),
           }),
