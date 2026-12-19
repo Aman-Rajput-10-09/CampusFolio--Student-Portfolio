@@ -1,3 +1,4 @@
+from app.models.newsletter import Newsletter
 from app.models.profile import (
     Achievement,
     FacultyProfile,
@@ -11,6 +12,7 @@ __all__ = [
     "AccountStatus",
     "Achievement",
     "FacultyProfile",
+    "Newsletter",
     "Project",
     "StudentDocument",
     "StudentProfile",
