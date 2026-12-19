@@ -10,8 +10,8 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("AdminNewsletterPage", () => {
-  it("loads options, uses AI bot to suggest students, and generates editorial newsletter", async () => {
+describe("AdminNewsletterPage (Dynamic Pipeline)", () => {
+  it("generates dynamic multi-page issue with charts, TOC, and page manager", async () => {
     const mockStudent = {
       student_id: "s1",
       full_name: "Maya Lin",
@@ -26,6 +26,29 @@ describe("AdminNewsletterPage", () => {
       achievement_count: 1,
     };
 
+    const fullStudent = {
+      ...mockStudent,
+      bio: "Published RAG research.",
+      resume_summary: "",
+      projects: [
+        {
+          id: "pr1",
+          title: "NeuroSearch RAG",
+          description: "Fast retrieval engine.",
+          tech_stack: ["PyTorch"],
+        },
+      ],
+      achievements: [
+        {
+          id: "ac1",
+          title: "National AI Hackathon Winner",
+          category: "hackathon",
+          issuer: "IEEE",
+          description: "First place.",
+        },
+      ],
+    };
+
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = String(input);
       if (url.includes("/admin/newsletters/options")) {
@@ -34,25 +57,6 @@ describe("AdminNewsletterPage", () => {
             departments: ["Computer Science"],
             total_active_students: 1,
             students: [mockStudent],
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
-      }
-      if (url.includes("/admin/newsletters/suggest")) {
-        return new Response(
-          JSON.stringify({
-            query: "AI RAG",
-            answer: "Found 1 top matching student(s): Maya Lin",
-            results: [
-              {
-                ...mockStudent,
-                profile_id: "p1",
-                match_score: 0.92,
-                matched_snippets: [
-                  { source_type: "project", content: "NeuroSearch RAG", score: 0.92 },
-                ],
-              },
-            ],
           }),
           { status: 200, headers: { "Content-Type": "application/json" } }
         );
@@ -66,7 +70,7 @@ describe("AdminNewsletterPage", () => {
             academic_year: "2025-2026",
             scope: "college",
             department: null,
-            theme: "editorial",
+            theme: "uiet_dark",
             editor_note: "An inspiring year.",
             selected_student_ids: ["s1"],
             created_at: "2026-12-19T10:00:00Z",
@@ -79,46 +83,61 @@ describe("AdminNewsletterPage", () => {
                 avg_cgpa: 9.6,
                 top_skills: ["PyTorch", "RAG"],
               },
-              spotlight: {
-                ...mockStudent,
-                bio: "Published RAG research.",
-                resume_summary: "",
-                projects: [
-                  {
-                    id: "pr1",
-                    title: "NeuroSearch RAG",
-                    description: "Fast retrieval engine.",
-                    tech_stack: ["PyTorch"],
-                  },
-                ],
-                achievements: [
-                  {
-                    id: "ac1",
-                    title: "National AI Hackathon Winner",
-                    category: "hackathon",
-                    issuer: "IEEE",
-                    description: "First place.",
-                  },
-                ],
+              spotlight: fullStudent,
+              departments: [],
+            },
+            pages: [
+              {
+                id: "p1",
+                order: 1,
+                page_number: 0,
+                type: "cover",
+                title: "Annual Chronicle 2025–2026",
+                data: { subtitle: "Celebrating excellence" },
               },
-              departments: [
-                {
-                  name: "Computer Science",
-                  student_count: 1,
-                  project_count: 1,
-                  achievement_count: 1,
-                  students: [
-                    {
-                      ...mockStudent,
-                      bio: "Published RAG research.",
-                      resume_summary: "",
-                      projects: [],
-                      achievements: [],
-                    },
+              {
+                id: "p2",
+                order: 2,
+                page_number: 0,
+                type: "toc",
+                title: "Contents.",
+                data: {
+                  entries: [
+                    { title: "Cohort Analytics & Insights", page: "01" },
+                    { title: "Student Spotlight", page: "02" },
                   ],
                 },
-              ],
-            },
+              },
+              {
+                id: "p3",
+                order: 3,
+                page_number: 1,
+                type: "chart_stats",
+                title: "Cohort Analytics & Insights",
+                data: {
+                  dept_pie: [{ name: "Computer Science", value: 1 }],
+                  cgpa_pie: [{ name: "9.0+", value: 1 }],
+                  dept_bar: [{ name: "Computer Science", projects: 1, honors: 1 }],
+                  skills_bar: [{ name: "PyTorch", count: 1 }],
+                },
+              },
+              {
+                id: "p4",
+                order: 4,
+                page_number: 2,
+                type: "spotlight",
+                title: "Student Spotlight",
+                data: { student: fullStudent },
+              },
+              {
+                id: "p5",
+                order: 5,
+                page_number: 3,
+                type: "achievement_page",
+                title: "Computer Science",
+                data: { department: "Computer Science", student_offset: 0, students: [fullStudent] },
+              },
+            ],
           }),
           { status: 201, headers: { "Content-Type": "application/json" } }
         );
@@ -145,13 +164,13 @@ describe("AdminNewsletterPage", () => {
       expect(screen.getByText(/ai student selector bot/i)).toBeInTheDocument();
     });
 
-    // Generate newsletter preview
     await user.click(screen.getByRole("button", { name: /generate newsletter/i }));
     await waitFor(() => {
-      expect(screen.getByText(/contents\./i)).toBeInTheDocument();
-      expect(screen.getAllByText(/student spotlight/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/5 pages/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/contents\./i).length).toBeGreaterThanOrEqual(2);
+      expect(screen.getAllByText(/cohort analytics & insights/i).length).toBeGreaterThanOrEqual(1);
       expect(screen.getAllByText(/national ai hackathon winner/i).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByRole("button", { name: /print \/ save pdf/i })).toBeInTheDocument();
+      expect(screen.getByText(/\+ add custom page/i)).toBeInTheDocument();
     });
   });
 });

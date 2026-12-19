@@ -178,6 +178,37 @@ export interface NewsletterSnapshot {
 
 export type NewsletterTheme = "uiet_dark" | "editorial" | "modern" | "classic";
 
+export type NewsletterPageType =
+  | "cover"
+  | "toc"
+  | "about"
+  | "chart_stats"
+  | "spotlight"
+  | "achievement_page"
+  | "editorial_message"
+  | "event_gallery"
+  | "back_cover";
+
+export interface NewsletterPage {
+  id: string;
+  order?: number;
+  page_number?: number;
+  type: NewsletterPageType;
+  title: string;
+  data: Record<string, any>;
+}
+
+export interface MediaAsset {
+  id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  category: string;
+  caption: string;
+  url: string;
+  created_at: string;
+}
+
 export interface NewsletterSummary {
   id: string;
   title: string;
@@ -189,6 +220,7 @@ export interface NewsletterSummary {
   student_count: number;
   project_count: number;
   achievement_count: number;
+  page_count?: number;
   created_at: string;
 }
 
@@ -203,5 +235,6 @@ export interface NewsletterDetail {
   editor_note: string;
   selected_student_ids: string[];
   snapshot: NewsletterSnapshot;
+  pages: NewsletterPage[];
   created_at: string;
 }

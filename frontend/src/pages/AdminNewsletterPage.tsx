@@ -1,8 +1,13 @@
 import {
+  ArrowDown,
+  ArrowUp,
   Bot,
   Check,
   Download,
+  ImagePlus,
+  Layers,
   Newspaper,
+  Plus,
   Printer,
   Send,
   Sparkles,
@@ -14,11 +19,13 @@ import {
   NewsletterPreview,
   buildStandaloneNewsletterHtml,
 } from "../components/NewsletterPreview";
-import { ApiError, apiRequest } from "../lib/api";
+import { ApiError, apiRequest, getStoredToken } from "../lib/api";
 import type {
+  MediaAsset,
   NewsletterDetail,
   NewsletterOptions,
   NewsletterSummary,
+  NewsletterTheme,
   RagQueryResponse,
 } from "../types";
 
@@ -35,8 +42,11 @@ export function AdminNewsletterPage() {
   const [academicYear, setAcademicYear] = useState("2025-2026");
   const [scope, setScope] = useState<"college" | "department">("college");
   const [department, setDepartment] = useState("");
-  const [theme, setTheme] = useState<"uiet_dark" | "editorial" | "modern" | "classic">("uiet_dark");
+  const [theme, setTheme] = useState<NewsletterTheme>("uiet_dark");
   const [editorNote, setEditorNote] = useState("");
+  const [studentsPerPage, setStudentsPerPage] = useState(2);
+  const [includeCharts, setIncludeCharts] = useState(true);
+  const [includeSpotlight, setIncludeSpotlight] = useState(true);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [useCurated, setUseCurated] = useState(false);
 
@@ -44,6 +54,19 @@ export function AdminNewsletterPage() {
   const [aiQuery, setAiQuery] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState<RagQueryResponse | null>(null);
+
+  // Add Page / Media Upload state
+  const [addPageType, setAddPageType] = useState<"editorial_message" | "event_gallery">(
+    "editorial_message"
+  );
+  const [newPageTitle, setNewPageTitle] = useState("");
+  const [msgAuthor, setMsgAuthor] = useState("");
+  const [msgRole, setMsgRole] = useState("Head of Department");
+  const [msgBody, setMsgBody] = useState("");
+  const [eventDate, setEventDate] = useState("");
+  const [eventDesc, setEventDesc] = useState("");
+  const [uploadedImages, setUploadedImages] = useState<{ url: string; caption: string }[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -129,6 +152,9 @@ export function AdminNewsletterPage() {
           theme,
           editor_note: editorNote,
           selected_student_ids: useCurated && selectedIds.length > 0 ? selectedIds : null,
+          students_per_page: Number(studentsPerPage),
+          include_charts: includeCharts,
+          include_spotlight: includeSpotlight,
         }),
       });
       setActiveNewsletter(created);
@@ -139,6 +165,84 @@ export function AdminNewsletterPage() {
     } finally {
       setGenerating(false);
     }
+  };
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("caption", file.name);
+      form.append("category", "event");
+      const token = getStoredToken();
+      const res = await fetch("/api/v1/admin/media", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: form,
+      });
+      if (!res.ok) {
+        throw new Error(`Upload failed (${res.status})`);
+      }
+      const asset = (await res.json()) as MediaAsset;
+      setUploadedImages((prev) => [...prev, { url: asset.url, caption: asset.caption }]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Image upload failed.");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleAddCustomPage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeNewsletter || !newPageTitle.trim()) return;
+    setError(null);
+    const data =
+      addPageType === "editorial_message"
+        ? { author: msgAuthor || "Editorial Board", role: msgRole, body: msgBody }
+        : { date: eventDate, description: eventDesc, images: uploadedImages };
+
+    const updated = await apiRequest<NewsletterDetail>(
+      `/admin/newsletters/${activeNewsletter.id}/pages`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          type: addPageType,
+          title: newPageTitle.trim(),
+          data,
+        }),
+      }
+    );
+    setActiveNewsletter(updated);
+    setNewPageTitle("");
+    setMsgBody("");
+    setEventDesc("");
+    setUploadedImages([]);
+  };
+
+  const handleMovePage = async (index: number, delta: -1 | 1) => {
+    if (!activeNewsletter) return;
+    const ids = activeNewsletter.pages.map((p) => p.id);
+    const target = index + delta;
+    if (target < 0 || target >= ids.length) return;
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    const updated = await apiRequest<NewsletterDetail>(
+      `/admin/newsletters/${activeNewsletter.id}/pages/reorder`,
+      { method: "POST", body: JSON.stringify({ page_ids: ids }) }
+    );
+    setActiveNewsletter(updated);
+  };
+
+  const handleDeletePage = async (pageId: string) => {
+    if (!activeNewsletter) return;
+    const updated = await apiRequest<NewsletterDetail>(
+      `/admin/newsletters/${activeNewsletter.id}/pages/${pageId}`,
+      { method: "DELETE" }
+    );
+    setActiveNewsletter(updated);
   };
 
   const openSaved = async (id: string) => {
@@ -172,22 +276,25 @@ export function AdminNewsletterPage() {
       <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-600/20">
-            <Newspaper className="h-3.5 w-3.5" /> Annual Yearbook &amp; Newsletter Studio
+            <Newspaper className="h-3.5 w-3.5" /> Dynamic Multi-Page Newsletter Pipeline
           </div>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
             Create Student Newsletters
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Build whole-college or department-wise annual editions and use the AI bot to hand-pick
-            students to spotlight.
+            Auto-paginated A4 issues with Recharts Pie &amp; Bar analytics, AI student selection,
+            image uploads, and live page reordering.
           </p>
         </div>
 
         {activeNewsletter && (
           <div className="flex items-center gap-2">
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+              {activeNewsletter.pages.length} Pages
+            </span>
             <button onClick={handleDownloadHtml} className="btn-secondary">
               <Download className="h-4 w-4" />
-              Download HTML
+              HTML
             </button>
             <button onClick={() => window.print()} className="btn-primary">
               <Printer className="h-4 w-4" />
@@ -278,9 +385,9 @@ export function AdminNewsletterPage() {
             )}
           </div>
 
-          {/* Newsletter Builder Form */}
+          {/* Pipeline Builder Form */}
           <form onSubmit={handleGenerate} className="card space-y-4 p-5">
-            <h2 className="text-sm font-bold text-slate-900">Edition Settings</h2>
+            <h2 className="text-sm font-bold text-slate-900">Edition &amp; Pagination Settings</h2>
 
             {error && (
               <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
@@ -332,9 +439,7 @@ export function AdminNewsletterPage() {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  Newsletter Title
-                </label>
+                <label className="mb-1 block text-xs font-medium text-slate-700">Title</label>
                 <input
                   required
                   value={title}
@@ -350,21 +455,29 @@ export function AdminNewsletterPage() {
                   required
                   value={academicYear}
                   onChange={(e) => setAcademicYear(e.target.value)}
-                  placeholder="2025-2026"
                   className="input-field"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
-                  Design Theme
+                  Students / Page
                 </label>
                 <select
+                  value={studentsPerPage}
+                  onChange={(e) => setStudentsPerPage(Number(e.target.value))}
+                  className="input-field"
+                >
+                  <option value={1}>1 per page (Detailed)</option>
+                  <option value={2}>2 per page (UIET Style)</option>
+                  <option value={3}>3 per page (Compact)</option>
+                  <option value={4}>4 per page (Dense)</option>
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-medium text-slate-700">Theme</label>
+                <select
                   value={theme}
-                  onChange={(e) =>
-                    setTheme(
-                      e.target.value as "uiet_dark" | "editorial" | "modern" | "classic"
-                    )
-                  }
+                  onChange={(e) => setTheme(e.target.value as NewsletterTheme)}
                   className="input-field"
                 >
                   <option value="uiet_dark">UIET Dark (Charcoal &amp; Cyan)</option>
@@ -373,6 +486,27 @@ export function AdminNewsletterPage() {
                   <option value="classic">Classic Forest &amp; Gold</option>
                 </select>
               </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4 text-xs font-medium text-slate-700">
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={includeCharts}
+                  onChange={(e) => setIncludeCharts(e.target.checked)}
+                  className="rounded border-slate-300 text-brand-600"
+                />
+                Include Pie &amp; Bar Charts
+              </label>
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={includeSpotlight}
+                  onChange={(e) => setIncludeSpotlight(e.target.checked)}
+                  className="rounded border-slate-300 text-brand-600"
+                />
+                Include Spotlight Page
+              </label>
             </div>
 
             <div>
@@ -392,7 +526,7 @@ export function AdminNewsletterPage() {
                 rows={2}
                 value={editorNote}
                 onChange={(e) => setEditorNote(e.target.value)}
-                placeholder="Leave blank to auto-generate an editorial introduction..."
+                placeholder="Auto-generated if left blank..."
                 className="input-field"
               />
             </div>
@@ -429,13 +563,13 @@ export function AdminNewsletterPage() {
                 )}
               </div>
 
-              <div className="max-h-48 space-y-1 overflow-y-auto pr-1">
+              <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
                 {visibleStudents.map((s) => {
                   const checked = !useCurated || selectedIds.includes(s.student_id);
                   return (
                     <label
                       key={s.student_id}
-                      className="flex cursor-pointer items-center justify-between rounded-md px-2 py-1.5 text-xs hover:bg-slate-50"
+                      className="flex cursor-pointer items-center justify-between rounded-md px-2 py-1 text-xs hover:bg-slate-50"
                     >
                       <span className="flex items-center gap-2 truncate">
                         <input
@@ -445,7 +579,6 @@ export function AdminNewsletterPage() {
                           className="rounded border-slate-300 text-brand-600"
                         />
                         <span className="truncate font-medium text-slate-800">{s.full_name}</span>
-                        <span className="text-slate-400">({s.department})</span>
                       </span>
                       {checked && useCurated && (
                         <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
@@ -458,9 +591,153 @@ export function AdminNewsletterPage() {
 
             <button type="submit" disabled={generating} className="btn-primary w-full !py-2.5">
               <Sparkles className="h-4 w-4" />
-              {generating ? "Generating Edition..." : "Generate Newsletter"}
+              {generating ? "Running Pipeline..." : "Generate Newsletter"}
             </button>
           </form>
+
+          {/* Dynamic Page Manager (Add / Reorder / Delete Pages + Image Uploads) */}
+          {activeNewsletter && (
+            <div className="card space-y-4 p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <Layers className="h-4 w-4 text-brand-600" />
+                  Pages ({activeNewsletter.pages.length})
+                </h2>
+                <span className="text-[11px] text-slate-500">TOC auto-updates</span>
+              </div>
+
+              <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                {activeNewsletter.pages.map((p, idx) => (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-1.5 text-xs"
+                  >
+                    <div className="min-w-0 truncate">
+                      <span className="mr-1.5 font-mono text-[10px] font-bold text-slate-500">
+                        {String(p.page_number || 0).padStart(2, "0")}
+                      </span>
+                      <span className="font-semibold text-slate-800">{p.title}</span>
+                      <span className="ml-1.5 text-[10px] uppercase text-slate-400">
+                        {p.type.replace("_", " ")}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => handleMovePage(idx, -1)}
+                        className="rounded p-1 text-slate-500 hover:bg-white disabled:opacity-30"
+                        title="Move up"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === activeNewsletter.pages.length - 1}
+                        onClick={() => handleMovePage(idx, 1)}
+                        className="rounded p-1 text-slate-500 hover:bg-white disabled:opacity-30"
+                        title="Move down"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                      {p.type !== "cover" && p.type !== "toc" && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePage(p.id)}
+                          className="rounded p-1 text-slate-400 hover:text-rose-600"
+                          title="Delete page"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <form onSubmit={handleAddCustomPage} className="space-y-2.5 border-t pt-4">
+                <div className="text-xs font-bold text-slate-800">+ Add Custom Page</div>
+                <select
+                  value={addPageType}
+                  onChange={(e) =>
+                    setAddPageType(e.target.value as "editorial_message" | "event_gallery")
+                  }
+                  className="input-field"
+                >
+                  <option value="editorial_message">Editorial Message (HOD / Principal)</option>
+                  <option value="event_gallery">Event Photo Gallery (with Images)</option>
+                </select>
+                <input
+                  required
+                  value={newPageTitle}
+                  onChange={(e) => setNewPageTitle(e.target.value)}
+                  placeholder={
+                    addPageType === "editorial_message"
+                      ? "e.g. Words from the HOD"
+                      : "e.g. Event — GOONJ 2026"
+                  }
+                  className="input-field"
+                />
+                {addPageType === "editorial_message" ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        value={msgAuthor}
+                        onChange={(e) => setMsgAuthor(e.target.value)}
+                        placeholder="Author name"
+                        className="input-field"
+                      />
+                      <input
+                        value={msgRole}
+                        onChange={(e) => setMsgRole(e.target.value)}
+                        placeholder="Role / Title"
+                        className="input-field"
+                      />
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={msgBody}
+                      onChange={(e) => setMsgBody(e.target.value)}
+                      placeholder="Write the message..."
+                      className="input-field"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <input
+                      value={eventDate}
+                      onChange={(e) => setEventDate(e.target.value)}
+                      placeholder="Date (e.g. March 2026)"
+                      className="input-field"
+                    />
+                    <textarea
+                      rows={2}
+                      value={eventDesc}
+                      onChange={(e) => setEventDesc(e.target.value)}
+                      placeholder="Short event summary..."
+                      className="input-field"
+                    />
+                    <label className="btn-secondary w-full cursor-pointer text-xs">
+                      <ImagePlus className="h-4 w-4" />
+                      {uploading
+                        ? "Uploading..."
+                        : `Upload Event Photo (${uploadedImages.length} attached)`}
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  </>
+                )}
+                <button type="submit" className="btn-primary w-full">
+                  <Plus className="h-4 w-4" />
+                  Add Page to Issue
+                </button>
+              </form>
+            </div>
+          )}
 
           {/* Saved Editions */}
           {archive.length > 0 && (
@@ -483,8 +760,7 @@ export function AdminNewsletterPage() {
                     >
                       <div className="truncate font-semibold text-slate-900">{item.title}</div>
                       <div className="text-slate-500">
-                        {item.academic_year} •{" "}
-                        {item.scope === "college" ? "College" : item.department} •{" "}
+                        {item.academic_year} • {item.page_count || "—"} pages •{" "}
                         {item.student_count} students
                       </div>
                     </button>
@@ -503,7 +779,7 @@ export function AdminNewsletterPage() {
           )}
         </div>
 
-        {/* Right Live Editorial Preview */}
+        {/* Right Live Dynamic A4 Preview */}
         <div className="lg:col-span-7">
           {activeNewsletter ? (
             <NewsletterPreview newsletter={activeNewsletter} />
@@ -513,11 +789,11 @@ export function AdminNewsletterPage() {
                 <Newspaper className="h-7 w-7" />
               </div>
               <h2 className="font-editorial mt-5 text-2xl font-bold text-slate-900">
-                Your Newsletter Preview
+                Your Dynamic Newsletter Preview
               </h2>
               <p className="mt-2 max-w-sm text-sm text-slate-500">
-                Choose Whole College or a specific department, optionally curate students using the
-                AI Selector Bot, and click Generate Newsletter to preview the print-ready edition.
+                Configure scope, students per page, charts, and AI selections — then click Generate
+                Newsletter to preview your multi-page A4 issue.
               </p>
             </div>
           )}
