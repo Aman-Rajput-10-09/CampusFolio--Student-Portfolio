@@ -7,11 +7,12 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from app.core.config import get_uploads_dir
 from app.schemas.studio import StudioDocument, StudioElement
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 PROJECT_ROOT = BACKEND_ROOT.parent
-EXPORTS_DIR = BACKEND_ROOT / "uploads" / "exports"
+EXPORTS_DIR = get_uploads_dir() / "exports"
 EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 CHROME_CANDIDATES = [

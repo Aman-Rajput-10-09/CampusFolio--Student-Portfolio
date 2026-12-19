@@ -1,4 +1,6 @@
+import os
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -24,6 +26,15 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
 
     @property
+    def async_database_url(self) -> str:
+        url = self.database_url.strip()
+        if url.startswith("postgres://"):
+            return "postgresql+asyncpg://" + url[len("postgres://") :]
+        if url.startswith("postgresql://"):
+            return "postgresql+asyncpg://" + url[len("postgresql://") :]
+        return url
+
+    @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
@@ -34,6 +45,16 @@ class Settings(BaseSettings):
             for dept in self.allowed_registration_departments.split(",")
             if dept.strip()
         ]
+
+
+def get_uploads_dir() -> Path:
+    """Return writable uploads directory (uses /tmp on Vercel serverless)."""
+    if os.getenv("VERCEL") or os.getenv("VERCEL_ENV"):
+        path = Path("/tmp/uploads")
+    else:
+        path = Path(__file__).resolve().parents[2] / "uploads"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 @lru_cache

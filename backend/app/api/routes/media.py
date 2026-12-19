@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_uploads_dir
 from app.core.deps import get_db, require_roles
 from app.models.media import MediaAsset
 from app.models.user import User, UserRole
@@ -12,8 +13,7 @@ from app.schemas.newsletter import MediaAssetOut
 
 router = APIRouter(prefix="/admin/media", tags=["admin-media"])
 
-UPLOAD_DIR = Path(__file__).resolve().parents[3] / "uploads"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+UPLOAD_DIR = get_uploads_dir()
 
 ALLOWED_TYPES = {
     "image/png": ".png",

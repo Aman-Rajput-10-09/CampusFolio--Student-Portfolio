@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.config import get_uploads_dir
 from app.core.deps import get_db, require_roles
 from app.models.profile import Achievement, StudentProfile
 from app.models.user import AccountStatus, User, UserRole
@@ -99,8 +100,7 @@ async def remove_my_achievement(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-_UPLOAD_DIR = Path(__file__).resolve().parents[3] / "uploads"
-_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+_UPLOAD_DIR = get_uploads_dir()
 _ALLOWED_IMG = {"image/png": ".png", "image/jpeg": ".jpg", "image/jpg": ".jpg", "image/webp": ".webp"}
 
 
