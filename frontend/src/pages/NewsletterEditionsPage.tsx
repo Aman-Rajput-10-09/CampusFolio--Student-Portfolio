@@ -332,7 +332,7 @@ export function NewsletterEditionsPage() {
           <Sparkles className="h-10 w-10 text-brand-500" />
           <h2 className="mt-4 text-lg font-bold text-slate-900">No newsletter editions yet</h2>
           <p className="mt-1 max-w-md text-sm text-slate-500">
-            Click <strong>Build annual issue</strong> to build a complete UIET-style publication, or
+            Click <strong>Build annual issue</strong> to generate an edition, or
             start with a blank A4 canvas.
           </p>
         </div>
@@ -575,7 +575,7 @@ export function NewsletterEditionsPage() {
 
             {themeKey === "campus" && <img src="/assets/campus-print.png" className="h-32 w-full rounded-xl object-cover" alt="Illustrated campus cover preview" />}
             <p className="text-sm text-slate-600">
-              For example, 3 recognises the top three students by CGPA in each group, including ties. This only affects academic honours.
+              Sets the maximum number of honours entries per group (ties included).
             </p>
             </>}
             {step === 2 && coverage && (
@@ -592,9 +592,7 @@ export function NewsletterEditionsPage() {
                   onChange={setOmitted} onAdd={addStory} />}
                 <div className="rounded-lg bg-amber-50 p-3 text-sm text-slate-800">
                   <strong>Projects and internships start unchecked.</strong>
-                  <p className="mt-1">We suggest up to five linked projects and three documented internships,
-                    one per student in each shortlist. Suggestions reflect available evidence.
-                    Check the work, authorship and dates before approving. Links are not tested for availability.</p>
+                  <p className="mt-1">Review and approve the entries you want to include in this edition.</p>
                 </div>
                 <p className="text-xs text-slate-600">
                   “Print in” moves an entry to another section. A lead story appears first in its section.

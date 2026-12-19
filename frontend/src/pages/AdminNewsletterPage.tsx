@@ -606,7 +606,7 @@ export function AdminNewsletterPage() {
               Step 2: Which I.T. Students Should Be Included?
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Include everyone automatically, or let the AI bot help you hand-pick students.
+              Include everyone automatically, or hand-pick students to feature.
             </p>
           </div>
 
@@ -624,9 +624,9 @@ export function AdminNewsletterPage() {
                 <Sparkles className="h-5 w-5" />
               </div>
               <div>
-                <div className="text-sm font-bold text-slate-900">Top {topN} Overall</div>
+                <div className="text-sm font-bold text-slate-900">Featured Top {topN}</div>
                 <div className="mt-1 text-xs text-slate-600">
-                  Ranked by projects, awards, publications, internships &amp; CGPA.
+                  Auto-selected student highlights.
                 </div>
               </div>
             </button>
@@ -670,7 +670,7 @@ export function AdminNewsletterPage() {
                   Hand-Pick / AI ({selectedIds.length})
                 </div>
                 <div className="mt-1 text-xs text-slate-600">
-                  Use RAG AI bot to search &amp; curate manually.
+                  Search and hand-pick students to feature.
                 </div>
               </div>
             </button>
