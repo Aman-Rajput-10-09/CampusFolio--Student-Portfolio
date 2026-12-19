@@ -263,6 +263,9 @@ class StudioEditionCreate(BaseModel):
     contributions: list[EditorialContribution] = Field(default_factory=list)
     featured: list[str] = Field(default_factory=list)
     excluded: list[str] = Field(default_factory=list)
+    data_scope: Literal["all", "this_year", "custom"] = "all"
+    date_from: str | None = Field(default=None, max_length=20)
+    date_to: str | None = Field(default=None, max_length=20)
 
 
 class StudioOperationsRequest(BaseModel):

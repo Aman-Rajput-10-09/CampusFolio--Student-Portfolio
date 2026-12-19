@@ -374,6 +374,7 @@ async def _fetch_students(db: AsyncSession, department: str) -> list[dict[str, A
                     "tech_stack": list(pr.tech_stack or []),
                     "repo_url": pr.repo_url,
                     "live_url": pr.live_url,
+                    "created_at": pr.created_at.isoformat() if pr.created_at else None,
                 }
                 for pr in p.projects
             ],
@@ -386,6 +387,7 @@ async def _fetch_students(db: AsyncSession, department: str) -> list[dict[str, A
                     "description": ac.description,
                     "achieved_on": ac.achieved_on,
                     "image_url": ac.image_url,
+                    "created_at": ac.created_at.isoformat() if ac.created_at else None,
                 }
                 for ac in p.achievements
             ],
@@ -768,11 +770,115 @@ def _detect_color_hex(prompt: str) -> str | None:
     return m.group(0).upper() if m else None
 
 
-async def annual_sources(db, department):
+def resolve_date_range(
+    data_scope: str = "all",
+    academic_year: str = "",
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> tuple[str | None, str | None]:
+    """Return inclusive ISO YYYY-MM-DD bounds for the selected newsletter data scope."""
+    import calendar
+    from datetime import date as _date
+
+    scope = (data_scope or "all").strip().lower()
+    if scope == "all":
+        return None, None
+    if scope == "custom":
+        start = date_from.strip()[:10] if date_from and date_from.strip() else None
+        end = date_to.strip()[:10] if date_to and date_to.strip() else None
+        if start and end and start > end:
+            raise HTTPException(422, "Start date must be on or before end date.")
+        return start, end
+    if scope == "this_year":
+        text = (academic_year or "").strip()
+        m_span = re.search(r"(\d{4})\s*[-–/]\s*(\d{2,4})", text)
+        if m_span:
+            y1 = int(m_span.group(1))
+            y2_raw = m_span.group(2)
+            y2 = int(y2_raw) if len(y2_raw) == 4 else (y1 // 100) * 100 + int(y2_raw)
+            if y2 < y1:
+                y2 = y1 + 1
+            return f"{y1:04d}-07-01", f"{y2:04d}-06-30"
+        m_single = re.search(r"(\d{4})", text)
+        if m_single:
+            y = int(m_single.group(1))
+            return f"{y:04d}-01-01", f"{y:04d}-12-31"
+        today = _date.today()
+        y1 = today.year if today.month >= 7 else today.year - 1
+        last = calendar.monthrange(y1 + 1, 6)[1]
+        return f"{y1:04d}-07-01", f"{y1 + 1:04d}-06-{last:02d}"
+    return None, None
+
+
+def _record_in_date_range(
+    value: str | None,
+    fallback_iso: str | None,
+    start_date: str | None,
+    end_date: str | None,
+) -> bool:
+    if not start_date and not end_date:
+        return True
+    raw = (value or fallback_iso or "").strip()
+    if not raw:
+        return False
+    # Support YYYY-MM-DD, ISO timestamps, YYYY-MM, or YYYY
+    m = re.match(r"^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?", raw)
+    if not m:
+        return True
+    year = int(m.group(1))
+    month = int(m.group(2)) if m.group(2) else None
+    day = int(m.group(3)) if m.group(3) else None
+    if month is None:
+        lo, hi = f"{year:04d}-01-01", f"{year:04d}-12-31"
+    elif day is None:
+        import calendar
+        last = calendar.monthrange(year, month)[1]
+        lo, hi = f"{year:04d}-{month:02d}-01", f"{year:04d}-{month:02d}-{last:02d}"
+    else:
+        lo = hi = f"{year:04d}-{month:02d}-{day:02d}"
+    if start_date and hi < start_date:
+        return False
+    if end_date and lo > end_date:
+        return False
+    return True
+
+
+def _filter_students_by_date(
+    students: list[dict[str, Any]],
+    start_date: str | None,
+    end_date: str | None,
+) -> list[dict[str, Any]]:
+    if not start_date and not end_date:
+        return students
+    filtered: list[dict[str, Any]] = []
+    for st in students:
+        copy = dict(st)
+        copy["projects"] = [
+            pr for pr in st["projects"]
+            if _record_in_date_range(pr.get("created_at"), None, start_date, end_date)
+        ]
+        copy["achievements"] = [
+            ac for ac in st["achievements"]
+            if _record_in_date_range(ac.get("achieved_on"), ac.get("created_at"), start_date, end_date)
+        ]
+        filtered.append(copy)
+    return filtered
+
+
+async def annual_sources(
+    db,
+    department,
+    data_scope: str = "all",
+    academic_year: str = "",
+    date_from: str | None = None,
+    date_to: str | None = None,
+):
     if not department.strip():
         raise HTTPException(422, "Choose a department or enter All.")
     department = department.strip()
+    start_date, end_date = resolve_date_range(data_scope, academic_year, date_from, date_to)
     students = await _fetch_students(db, department)
+    students = _filter_students_by_date(students, start_date, end_date)
     faculty = await _fetch_faculty(db, department)
     if not students and not faculty:
         raise HTTPException(422, "No active profiles found. Check the department name.")
@@ -796,9 +902,15 @@ async def generate_studio_document_from_prompt(
     approved=(),
     reviewed_version=None,
     assignments=None,
+    data_scope: str = "all",
+    date_from: str | None = None,
+    date_to: str | None = None,
 ) -> StudioDocument:
     theme = (_detect_theme_from_prompt(prompt or "") if prompt else None) or get_theme(theme_key)
-    students, faculty = await annual_sources(db, department)
+    students, faculty = await annual_sources(
+        db, department, data_scope=data_scope, academic_year=academic_year,
+        date_from=date_from, date_to=date_to,
+    )
     submissions = await approved_stories(db, department, academic_year)
     if (approved or reviewed_version) and reviewed_version != review_version(
         collect_stories(students, faculty, academic_places, submissions=submissions)

@@ -44,6 +44,7 @@ from app.services.studio_agents import (
     generate_studio_document_from_prompt,
     plan_ai_operations,
     recompute_studio_toc,
+    resolve_date_range,
 )
 from app.services.studio_templates import (
     THEMES,
@@ -200,10 +201,17 @@ async def coverage(
     department: str,
     academic_year: str = "",
     academic_places: int = Query(default=3, ge=0, le=50),
+    data_scope: str = Query(default="all"),
+    date_from: str | None = Query(default=None),
+    date_to: str | None = Query(default=None),
     _: User = Depends(require_roles(UserRole.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ):
-    students, faculty = await annual_sources(db, department)
+    resolved_from, resolved_to = resolve_date_range(data_scope, academic_year, date_from, date_to)
+    students, faculty = await annual_sources(
+        db, department, data_scope=data_scope, academic_year=academic_year,
+        date_from=date_from, date_to=date_to,
+    )
     entries = await approved_stories(db, department, academic_year)
     sections = collect_stories(students, faculty, academic_places, submissions=entries)
     return {
@@ -215,6 +223,9 @@ async def coverage(
                             - len(sections.get("Project showcase", [])),
         "students": len(students), "faculty": len(faculty),
         "missing_cgpa": sum(s["cgpa"] is None for s in students),
+        "data_scope": data_scope,
+        "date_from": resolved_from,
+        "date_to": resolved_to,
         "sections": sections,
     }
 
@@ -243,6 +254,9 @@ async def create_edition(
             approved=payload.approved,
             reviewed_version=payload.reviewed_version,
             assignments=payload.assignments,
+            data_scope=payload.data_scope,
+            date_from=payload.date_from,
+            date_to=payload.date_to,
         )
     else:
         doc = StudioDocument(
