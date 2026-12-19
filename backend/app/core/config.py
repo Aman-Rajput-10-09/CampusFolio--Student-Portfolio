@@ -1,13 +1,51 @@
 import os
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
+_ROOT_DIR = _BACKEND_DIR.parent
+
+
+def normalize_async_database_url(raw_url: str) -> tuple[str, dict[str, object]]:
+    """Convert a Postgres/Neon URL into an asyncpg-compatible URL and connect_args."""
+    url = raw_url.strip()
+    if url.startswith("postgres://"):
+        url = "postgresql+asyncpg://" + url[len("postgres://") :]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+asyncpg://" + url[len("postgresql://") :]
+
+    parsed = urlparse(url)
+    query_pairs = parse_qsl(parsed.query, keep_blank_values=True)
+    connect_args: dict[str, object] = {}
+    filtered_pairs: list[tuple[str, str]] = []
+
+    for key, value in query_pairs:
+        lower = key.lower()
+        if lower == "sslmode":
+            if value.lower() in {"require", "verify-ca", "verify-full", "prefer"}:
+                connect_args["ssl"] = "require"
+            elif value.lower() == "disable":
+                connect_args["ssl"] = False
+            continue
+        if lower == "channel_binding":
+            # asyncpg does not support libpq's channel_binding query parameter
+            continue
+        filtered_pairs.append((key, value))
+
+    if parsed.hostname and "-pooler." in parsed.hostname:
+        # Neon's pooled endpoint uses PgBouncer transaction pooling
+        connect_args["statement_cache_size"] = 0
+
+    clean_url = urlunparse(parsed._replace(query=urlencode(filtered_pairs)))
+    return clean_url, connect_args
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(_BACKEND_DIR / ".env", _ROOT_DIR / ".env.local"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -17,6 +55,7 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+asyncpg://portfolio_user:portfolio_password@localhost:5433/student_portfolio"
     )
+    database_url_unpooled: str = ""
     jwt_secret_key: str = "dev-secret-change-in-production"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
@@ -27,12 +66,13 @@ class Settings(BaseSettings):
 
     @property
     def async_database_url(self) -> str:
-        url = self.database_url.strip()
-        if url.startswith("postgres://"):
-            return "postgresql+asyncpg://" + url[len("postgres://") :]
-        if url.startswith("postgresql://"):
-            return "postgresql+asyncpg://" + url[len("postgresql://") :]
+        url, _ = normalize_async_database_url(self.database_url)
         return url
+
+    @property
+    def async_database_connect_args(self) -> dict[str, object]:
+        _, connect_args = normalize_async_database_url(self.database_url)
+        return connect_args
 
     @property
     def cors_origin_list(self) -> list[str]:
