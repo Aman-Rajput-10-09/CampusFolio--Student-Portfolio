@@ -290,7 +290,7 @@ export function AdminDashboard() {
                     <tr key={u.id} className="transition hover:bg-slate-50/80">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <Avatar name={u.full_name} size={34} />
+                          <Avatar name={u.full_name} src={u.avatar_url} size={34} />
                           <div className="min-w-0">
                             <div className="truncate font-semibold text-slate-900">{u.full_name}</div>
                             <div className="truncate text-xs text-slate-500">{u.email}</div>

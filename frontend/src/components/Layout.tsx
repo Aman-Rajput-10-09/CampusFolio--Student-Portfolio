@@ -2,6 +2,8 @@ import { Menu, X, CircleHelp, Megaphone, Rss, Bot, GraduationCap, LogOut, Newspa
 import { useRef, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { Avatar } from "./Avatar";
+import { AvatarPicker } from "./AvatarPicker";
 
 const tasks: Record<string, string> = {
   "/campus": "Browse projects, internships and achievements shared by students.",
@@ -15,11 +17,33 @@ const tasks: Record<string, string> = {
 };
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user, logout, updateAvatar } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [menu, setMenu] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
+  const [avatarDraft, setAvatarDraft] = useState<string | null>(null);
+  const [avatarSaving, setAvatarSaving] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
   const help = useRef<HTMLDetailsElement>(null);
+  const openAvatarModal = () => {
+    setAvatarDraft(user?.avatar_url ?? null);
+    setAvatarError("");
+    setAvatarOpen(true);
+  };
+  const saveHeaderAvatar = async () => {
+    if (avatarSaving) return;
+    setAvatarSaving(true);
+    setAvatarError("");
+    try {
+      await updateAvatar(avatarDraft);
+      setAvatarOpen(false);
+    } catch {
+      setAvatarError("Could not update your avatar. Please try again.");
+    } finally {
+      setAvatarSaving(false);
+    }
+  };
   useEffect(() => { setMenu(false); }, [location.pathname]);
   useEffect(() => {
     const close = (event: Event) => {
@@ -90,6 +114,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </Link>)}
               </div>
             </details>
+            <button
+              type="button"
+              onClick={openAvatarModal}
+              title="Choose your avatar"
+              aria-label="Choose your avatar"
+              className="flex items-center gap-2 rounded-full p-0.5 pr-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+            >
+              <Avatar name={user.full_name} src={user.avatar_url} size={32} />
+              <span className="hidden max-w-[100px] truncate lg:inline">
+                {user.full_name.split(" ")[0]}
+              </span>
+            </button>
             <button onClick={handleLogout} title="Sign out" aria-label="Sign out"
               className="flex items-center gap-1.5 border-l border-slate-200 py-1 pl-3 text-xs font-semibold text-slate-600 hover:text-brand-700">
               <LogOut size={17}/><span className="hidden sm:inline">Sign out</span>
@@ -98,6 +134,84 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main className="mx-auto max-w-[1520px] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">{children}</main>
+
+      {avatarOpen && user && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="avatar-modal-title"
+          onClick={() => !avatarSaving && setAvatarOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <div>
+                <h2 id="avatar-modal-title" className="text-base font-bold text-slate-900">
+                  Choose your avatar
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Shown across the Campus Feed, directories, and dashboards.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={avatarSaving}
+                onClick={() => setAvatarOpen(false)}
+                aria-label="Close"
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <div className="flex items-center gap-4 rounded-xl bg-slate-50 p-3.5">
+                <Avatar name={user.full_name} src={avatarDraft} size={64} />
+                <div>
+                  <div className="text-sm font-bold text-slate-900">{user.full_name}</div>
+                  <div className="text-xs capitalize text-slate-500">
+                    {user.role} • {avatarDraft ? "Custom avatar selected" : "Auto-assigned avatar"}
+                  </div>
+                </div>
+              </div>
+
+              <AvatarPicker
+                value={avatarDraft}
+                onChange={setAvatarDraft}
+                title="Pick an avatar"
+              />
+
+              {avatarError && (
+                <p role="alert" className="text-xs font-medium text-rose-700">
+                  {avatarError}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-5 py-3.5">
+              <button
+                type="button"
+                disabled={avatarSaving}
+                onClick={() => setAvatarOpen(false)}
+                className="btn-secondary !py-1.5 text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={avatarSaving}
+                onClick={saveHeaderAvatar}
+                className="btn-primary !py-1.5 text-xs"
+              >
+                {avatarSaving ? "Saving..." : "Save avatar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { ArrowUpRight, Award, Briefcase, Camera, Check, Code2, GraduationCap, Im
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
+import { AvatarPicker } from "../components/AvatarPicker";
 import { Layout } from "../components/Layout";
 import { ApiError, apiRequest, getStoredToken } from "../lib/api";
 import type { Achievement, Project, StudentPortfolio } from "../types";
@@ -34,22 +35,44 @@ function Tags({ values }: { values: string[] }) {
     <li className="max-w-full rounded-lg bg-brand-50 px-2.5 py-1.5 text-xs font-medium text-brand-700" key={i}>{value}</li>)}</ul>;
 }
 
-function ProfileFields({ profile, onPhoto }: { profile: StudentPortfolio; onPhoto: (file: File) => void }) {
+function ProfileFields({
+  profile,
+  onPhoto,
+  selectedAvatar,
+  onSelectAvatar,
+}: {
+  profile: StudentPortfolio;
+  onPhoto: (file: File | undefined) => void;
+  selectedAvatar: string | null | undefined;
+  onSelectAvatar: (url: string | null) => void;
+}) {
   const [preview, setPreview] = useState("");
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const displaySrc = preview || (selectedAvatar !== undefined ? selectedAvatar : profile.avatar_url);
   return <>
-    <div className="flex items-center gap-4 rounded-xl bg-brand-50 p-4">
-      <Avatar name={profile.full_name} src={preview || profile.avatar_url} size={72} />
-      <div>
-        <label className="inline-flex cursor-pointer items-center gap-2 text-brand-700 focus-within:underline">
-          <Camera size={17} />Choose photo
-          <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={e => {
-            const file = e.target.files?.[0];
-            if (file) { onPhoto(file); setPreview(URL.createObjectURL(file)); }
-          }} />
-        </label>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600">Your photo appears beside your posts after you save.</p>
+    <div className="space-y-4 rounded-xl bg-brand-50/70 p-4">
+      <div className="flex items-center gap-4">
+        <Avatar name={profile.full_name} src={displaySrc} size={72} />
+        <div>
+          <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-brand-700 focus-within:underline">
+            <Camera size={17} />Choose photo
+            <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={e => {
+              const file = e.target.files?.[0];
+              if (file) { onPhoto(file); setPreview(URL.createObjectURL(file)); }
+            }} />
+          </label>
+          <p className="mt-1 text-xs leading-relaxed text-slate-600">Upload a photo or pick one of the illustrated avatars below.</p>
+        </div>
       </div>
+      <AvatarPicker
+        compact
+        value={preview ? null : (selectedAvatar !== undefined ? selectedAvatar : profile.avatar_url)}
+        onChange={url => {
+          if (preview) { URL.revokeObjectURL(preview); setPreview(""); }
+          onPhoto(undefined);
+          onSelectAvatar(url);
+        }}
+      />
     </div>
     <label className="block">Headline<input name="headline" defaultValue={profile.headline} className="input-field" maxLength={200} placeholder="Robotics student and open-source contributor" /></label>
     <label className="block">Bio<textarea name="bio" defaultValue={profile.bio} rows={3} className="input-field" maxLength={3000} placeholder="What interests you? What are you building?" /></label>
@@ -127,6 +150,7 @@ function EditorDialog({ mode, profile, close, saved }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [photo, setPhoto] = useState<File>();
+  const [selectedAvatar, setSelectedAvatar] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     const el = dialog.current!;
     if (!el.showModal) el.open = true;
@@ -150,6 +174,7 @@ function EditorDialog({ mode, profile, close, saved }: {
             headline: read("headline"), bio: read("bio"), skills: splitList(read("skills")),
             github_url: read("github") || null, linkedin_url: read("linkedin") || null,
             resume_summary: read("summary"),
+            ...(selectedAvatar !== undefined && !photo ? { avatar_url: selectedAvatar } : {}),
           }),
         });
         if (photo) {
@@ -177,7 +202,7 @@ function EditorDialog({ mode, profile, close, saved }: {
         <button type="button" disabled={busy} onClick={close} aria-label="Close" className="p-1"><X size={20}/></button>
       </header>
       <fieldset disabled={busy} className="min-h-0 min-w-0 space-y-4 overflow-y-auto p-6">
-        {mode === "profile" ? <ProfileFields profile={profile} onPhoto={setPhoto} /> : <EntryFields mode={mode} />}
+        {mode === "profile" ? <ProfileFields profile={profile} onPhoto={setPhoto} selectedAvatar={selectedAvatar} onSelectAvatar={setSelectedAvatar} /> : <EntryFields mode={mode} />}
       </fieldset>
       {error && <p role="alert" className="px-6 pb-3 text-sm text-rose-700">{error}</p>}
       <footer className="flex flex-wrap items-center justify-end gap-2 border-t p-4">

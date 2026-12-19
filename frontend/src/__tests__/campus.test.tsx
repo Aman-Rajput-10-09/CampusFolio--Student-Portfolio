@@ -27,7 +27,7 @@ it("shows projects with safe links and filters the campus feed", async () => {
   const avatar = screen.getByAltText("Student profile photo");
   expect(avatar).toHaveAttribute("src", "/uploads/me.jpg");
   fireEvent.error(avatar);
-  expect(screen.getByText("S")).toBeInTheDocument();
+  expect(avatar.getAttribute("src")).toMatch(/^\/assets\/portraits\/[a-z]+\.svg$/);
   expect(screen.queryByText("View source code")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /internships/i }));
   await waitFor(() => expect(fetch.mock.calls.some(([url]) => String(url).includes("topic=internships"))).toBe(true));

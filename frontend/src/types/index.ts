@@ -7,6 +7,7 @@ export interface User {
   full_name: string;
   role: UserRole;
   status: AccountStatus;
+  avatar_url?: string | null;
   rejection_reason?: string | null;
   verified_at?: string | null;
   created_at: string;
