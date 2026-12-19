@@ -1,4 +1,4 @@
-import { Menu, X, CircleHelp, Megaphone, Rss, Bot, GraduationCap, LogOut, Newspaper, Search, ShieldCheck, UserCircle } from "lucide-react";
+import { Menu, X, CircleHelp, Megaphone, Rss, Bot, GraduationCap, LogOut, Newspaper, Search, ShieldCheck, UserCircle, Users } from "lucide-react";
 import { useRef, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -11,6 +11,7 @@ const tasks: Record<string, string> = {
   "/faculty": "Filter by name, skill or year and open a student’s full portfolio.",
   "/faculty/rag": "Describe the experience you need and check the matching portfolio excerpts.",
   "/student": "Save your profile, then add individual projects and achievements.",
+  "/directory": "Explore fellow students' portfolios, projects, skills, and achievements.",
 };
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -42,14 +43,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
     navItems.push({ to: "/faculty", label: "Student Directory", icon: Search },
       { to: "/faculty/rag", label: "AI Portfolio Bot", icon: Bot });
   } else {
-    navItems.push({ to: "/student", label: "My Portfolio", icon: UserCircle });
+    navItems.push(
+      { to: "/student", label: "My Portfolio", icon: UserCircle },
+      { to: "/directory", label: "Explore Peers", icon: Users }
+    );
   }
   navItems.push({ to: "/contributions", label: user?.role === "admin" ? "Review submissions" : "Contributions", icon: Newspaper });
 
   return (
     <div className="portal min-h-screen">
       <header className="sticky top-0 z-30 border-b border-[#dce6e3] bg-white/95 backdrop-blur-lg">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-x-4 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex h-16 items-center gap-2.5">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-900 text-white">
               <GraduationCap size={23} />
@@ -93,7 +97,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>}
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-9">{children}</main>
+      <main className="mx-auto max-w-[1520px] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">{children}</main>
     </div>
   );
 }
