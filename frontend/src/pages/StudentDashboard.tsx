@@ -6,6 +6,7 @@ import { AvatarPicker } from "../components/AvatarPicker";
 import { isUploadedPhoto } from "../lib/avatars";
 import { Layout } from "../components/Layout";
 import { ApiError, apiRequest, getStoredToken } from "../lib/api";
+import { BATCH_OPTIONS, formatBatch } from "../lib/batch";
 import type { Achievement, Project, StudentPortfolio } from "../types";
 
 type Editor = "profile" | "project" | "achievement" | "internship";
@@ -102,8 +103,8 @@ function ProfileFields({
         <option value="">Unspecified</option>
         {["B.E.", "B.Tech", "M.E.", "M.Tech", "PhD", "Other"].map(p => <option key={p}>{p}</option>)}
       </select></label>
-      <label>Year of study<select name="year" defaultValue={profile.year_of_study} className="input-field">
-        {[1,2,3,4,5,6].map(n => <option value={n} key={n}>Year {n}</option>)}
+      <label>Batch<select name="batch" defaultValue={profile.batch || "2023-27"} className="input-field">
+        {BATCH_OPTIONS.map(b => <option value={b} key={b}>{b}</option>)}
       </select></label>
       <label>CGPA out of 10<input name="cgpa" type="number" step="0.01" min="0" max="10" className="input-field" defaultValue={profile.cgpa ?? ""} /></label>
     </div>
@@ -191,7 +192,7 @@ function EditorDialog({ mode, profile, close, saved }: {
         const updated = await apiRequest<StudentPortfolio>("/students/me/portfolio", {
           method: "PUT", body: JSON.stringify({
             programme: read("programme") || null, department: read("department"),
-            year_of_study: Number(read("year")), cgpa: read("cgpa") ? Number(read("cgpa")) : null,
+            batch: read("batch") || null, cgpa: read("cgpa") ? Number(read("cgpa")) : null,
             headline: read("headline"), bio: read("bio"), skills: splitList(read("skills")),
             github_url: read("github") || null, linkedin_url: read("linkedin") || null,
             portfolio_url: read("website") || null,
@@ -337,7 +338,7 @@ export function StudentDashboard() {
             <h1 className="mt-3 break-words text-3xl font-extrabold">{p.full_name}</h1>
             {p.headline && <p className="mt-1 break-words text-base text-slate-700">{p.headline}</p>}
             <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600">
-              <span className="flex items-center gap-2"><GraduationCap size={18}/>{[p.programme, p.department, "Year " + p.year_of_study].filter(Boolean).join(" · ")}</span>
+              <span className="flex items-center gap-2"><GraduationCap size={18}/>{[p.programme, p.department, formatBatch(p.batch, p.year_of_study)].filter(Boolean).join(" · ")}</span>
               <External url={p.github_url}>GitHub</External><External url={p.linkedin_url}>LinkedIn</External>
               <External url={p.portfolio_url}>Website</External>
             </div>

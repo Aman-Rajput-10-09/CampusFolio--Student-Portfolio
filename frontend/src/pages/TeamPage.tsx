@@ -33,7 +33,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     name: "Aman Anand",
     rollNumber: "UE238009",
     department: "Information Technology",
-    year: "Year 4",
+    year: "Batch 2023-27",
     role: "Lead Developer & Architect",
     headline:
       "Backend Software Developer | Python, FastAPI, PostgreSQL | Generative AI & Android Development",

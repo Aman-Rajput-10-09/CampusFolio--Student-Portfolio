@@ -5,6 +5,7 @@ import { Avatar } from "../components/Avatar";
 import { Layout } from "../components/Layout";
 import { Pagination } from "../components/Pagination";
 import { apiRequest } from "../lib/api";
+import { BATCH_OPTIONS, formatBatch } from "../lib/batch";
 import type { StudentPortfolio, StudentSummary } from "../types";
 
 export function FacultyDashboard() {
@@ -13,7 +14,7 @@ export function FacultyDashboard() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [department, setDepartment] = useState("");
-  const [year, setYear] = useState("");
+  const [batch, setBatch] = useState("");
   const [minCgpa, setMinCgpa] = useState("");
   const [skill, setSkill] = useState(() => searchParams.get("skill") || "");
   const [page, setPage] = useState(1);
@@ -22,7 +23,7 @@ export function FacultyDashboard() {
 
   useEffect(() => {
     setPage(1);
-  }, [q, department, year, minCgpa, skill]);
+  }, [q, department, batch, minCgpa, skill]);
 
   const loadStudents = useCallback(async () => {
     setLoading(true);
@@ -30,7 +31,7 @@ export function FacultyDashboard() {
       const params = new URLSearchParams();
       if (q.trim()) params.set("q", q.trim());
       if (department.trim()) params.set("department", department.trim());
-      if (year) params.set("year_of_study", year);
+      if (batch) params.set("batch", batch);
       if (minCgpa.trim()) params.set("min_cgpa", minCgpa.trim());
       if (skill.trim()) params.set("skill", skill.trim());
       const res = await apiRequest<StudentSummary[]>(`/faculty/students?${params.toString()}`);
@@ -38,7 +39,7 @@ export function FacultyDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [q, department, year, minCgpa, skill]);
+  }, [q, department, batch, minCgpa, skill]);
 
   useEffect(() => {
     loadStudents();
@@ -56,7 +57,7 @@ export function FacultyDashboard() {
     setSelected(detail);
   };
 
-  const hasFilters = Boolean(q || department || skill || year || minCgpa);
+  const hasFilters = Boolean(q || department || skill || batch || minCgpa);
 
   return (
     <Layout>
@@ -130,15 +131,15 @@ export function FacultyDashboard() {
           className="input-field md:col-span-2"
         />
         <select
-          aria-label="Year of study"
-          value={year}
-          onChange={(e) => setYear(e.target.value)}
+          aria-label="Batch"
+          value={batch}
+          onChange={(e) => setBatch(e.target.value)}
           className="input-field md:col-span-1"
         >
-          <option value="">Yr</option>
-          {[1, 2, 3, 4, 5, 6].map((y) => (
-            <option key={y} value={y}>
-              Yr {y}
+          <option value="">Batch</option>
+          {BATCH_OPTIONS.map((b) => (
+            <option key={b} value={b}>
+              {b}
             </option>
           ))}
         </select>
@@ -165,7 +166,7 @@ export function FacultyDashboard() {
               setQ("");
               setDepartment("");
               setSkill("");
-              setYear("");
+              setBatch("");
               setMinCgpa("");
             }}
           >
@@ -196,7 +197,7 @@ export function FacultyDashboard() {
                   <div className="min-w-0 flex-1">
                     <h3 className="truncate font-bold text-slate-900">{s.full_name}</h3>
                     <p className="truncate text-xs text-slate-500">
-                      {s.roll_number} • Yr {s.year_of_study}
+                      {s.roll_number} • {formatBatch(s.batch, s.year_of_study)}
                     </p>
                     <p className="truncate text-[11px] font-medium text-brand-700">
                       {s.department}
@@ -277,7 +278,7 @@ export function FacultyDashboard() {
                 <div>
                   <h2 className="text-xl font-bold text-slate-900">{selected.full_name}</h2>
                   <p className="text-sm text-slate-600">
-                    {selected.roll_number} • {selected.department} • Year {selected.year_of_study}
+                    {selected.roll_number} • {selected.department} • {formatBatch(selected.batch, selected.year_of_study)}
                     {selected.cgpa != null ? ` • CGPA ${selected.cgpa.toFixed(2)}` : ""}
                   </p>
                   <p className="text-xs text-slate-500">{selected.email}</p>

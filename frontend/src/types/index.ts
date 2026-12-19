@@ -63,6 +63,7 @@ export interface StudentPortfolio {
   roll_number: string;
   department: string;
   year_of_study: number;
+  batch?: string | null;
   cgpa?: number | null;
   headline: string;
   bio: string;
@@ -87,6 +88,7 @@ export interface StudentSummary {
   roll_number: string;
   department: string;
   year_of_study: number;
+  batch?: string | null;
   cgpa?: number | null;
   headline: string;
   skills: string[];
@@ -118,6 +120,7 @@ export interface NewsletterStudentOption {
   roll_number: string;
   department: string;
   year_of_study: number;
+  batch?: string | null;
   cgpa?: number | null;
   headline: string;
   skills: string[];
@@ -138,6 +141,7 @@ export interface NewsletterSnapshotStudent {
   roll_number: string;
   department: string;
   year_of_study: number;
+  batch?: string | null;
   cgpa?: number | null;
   headline: string;
   bio: string;

@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AuthShell } from "../components/AuthShell";
 import { ApiError, apiRequest } from "../lib/api";
+import { BATCH_OPTIONS } from "../lib/batch";
 import type { User } from "../types";
 
 const DEFAULT_DEPARTMENTS = ["Information Technology"];
@@ -27,7 +28,7 @@ export function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [department, setDepartment] = useState(DEFAULT_DEPARTMENTS[0]);
   const [rollNumber, setRollNumber] = useState("");
-  const [yearOfStudy, setYearOfStudy] = useState(1);
+  const [batch, setBatch] = useState("2026-30");
   const [employeeId, setEmployeeId] = useState("");
   const [designation, setDesignation] = useState("Assistant Professor");
   const [specialization, setSpecialization] = useState("");
@@ -67,7 +68,7 @@ export function RegisterPage() {
               role: "student",
               department,
               roll_number: rollNumber,
-              year_of_study: Number(yearOfStudy),
+              batch,
             }
           : {
               email,
@@ -283,18 +284,18 @@ export function RegisterPage() {
                 />
               </div>
               <div>
-                <label htmlFor="year" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Year of study
+                <label htmlFor="batch" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Batch
                 </label>
                 <select
-                  id="year"
-                  value={yearOfStudy}
-                  onChange={(e) => setYearOfStudy(Number(e.target.value))}
+                  id="batch"
+                  value={batch}
+                  onChange={(e) => setBatch(e.target.value)}
                   className="input-field !rounded-xl !py-2.5"
                 >
-                  {[1, 2, 3, 4, 5, 6].map((y) => (
-                    <option key={y} value={y}>
-                      Year {y}
+                  {BATCH_OPTIONS.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
                     </option>
                   ))}
                 </select>

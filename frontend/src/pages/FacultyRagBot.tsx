@@ -14,6 +14,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { Layout } from "../components/Layout";
+import { formatBatch } from "../lib/batch";
 import { apiRequest } from "../lib/api";
 import type { RagQueryResponse, RagStudentMatch } from "../types";
 
@@ -92,7 +93,7 @@ function MatchCard({ match, rank }: { match: RagStudentMatch; rank: number }) {
               {match.full_name}
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              {match.department} • Year {match.year_of_study}
+              {match.department} • {formatBatch(match.batch, match.year_of_study)}
               {match.cgpa != null ? ` • CGPA ${match.cgpa.toFixed(2)}` : ""}
             </p>
           </div>

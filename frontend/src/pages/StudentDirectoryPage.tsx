@@ -5,6 +5,7 @@ import { Avatar } from "../components/Avatar";
 import { Layout } from "../components/Layout";
 import { Pagination } from "../components/Pagination";
 import { apiRequest } from "../lib/api";
+import { BATCH_OPTIONS, formatBatch } from "../lib/batch";
 
 interface PeerSummary {
   student_id: string;
@@ -12,6 +13,7 @@ interface PeerSummary {
   department: string;
   programme?: string | null;
   year_of_study: number;
+  batch?: string | null;
   headline: string;
   skills: string[];
   avatar_url?: string | null;
@@ -48,7 +50,7 @@ export function StudentDirectoryPage() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [department, setDepartment] = useState("");
-  const [year, setYear] = useState("");
+  const [batch, setBatch] = useState("");
   const [skill, setSkill] = useState(() => searchParams.get("skill") || "");
   const [page, setPage] = useState(1);
   const pageSize = 12;
@@ -56,7 +58,7 @@ export function StudentDirectoryPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [q, department, year, skill]);
+  }, [q, department, batch, skill]);
 
   const loadPeers = useCallback(async () => {
     setLoading(true);
@@ -64,14 +66,14 @@ export function StudentDirectoryPage() {
       const params = new URLSearchParams();
       if (q.trim()) params.set("q", q.trim());
       if (department.trim()) params.set("department", department.trim());
-      if (year) params.set("year_of_study", year);
+      if (batch) params.set("batch", batch);
       if (skill.trim()) params.set("skill", skill.trim());
       const data = await apiRequest<PeerSummary[]>(`/students/directory?${params.toString()}`);
       setPeers(data);
     } finally {
       setLoading(false);
     }
-  }, [q, department, year, skill]);
+  }, [q, department, batch, skill]);
 
   useEffect(() => {
     loadPeers();
@@ -87,7 +89,7 @@ export function StudentDirectoryPage() {
     setSelected(detail);
   };
 
-  const hasFilters = Boolean(q || department || year || skill);
+  const hasFilters = Boolean(q || department || batch || skill);
 
   return (
     <Layout>
@@ -147,15 +149,15 @@ export function StudentDirectoryPage() {
           className="input-field md:col-span-2"
         />
         <select
-          aria-label="Filter by year"
-          value={year}
-          onChange={(e) => setYear(e.target.value)}
+          aria-label="Filter by batch"
+          value={batch}
+          onChange={(e) => setBatch(e.target.value)}
           className="input-field md:col-span-2"
         >
-          <option value="">All Years</option>
-          {[1, 2, 3, 4, 5, 6].map((y) => (
-            <option key={y} value={y}>
-              Year {y}
+          <option value="">All Batches</option>
+          {BATCH_OPTIONS.map((b) => (
+            <option key={b} value={b}>
+              {b}
             </option>
           ))}
         </select>
@@ -169,7 +171,7 @@ export function StudentDirectoryPage() {
             onClick={() => {
               setQ("");
               setDepartment("");
-              setYear("");
+              setBatch("");
               setSkill("");
             }}
             className="font-semibold text-brand-700 hover:underline"
@@ -200,7 +202,7 @@ export function StudentDirectoryPage() {
                   <div className="min-w-0 flex-1">
                     <h2 className="truncate font-bold text-slate-900">{p.full_name}</h2>
                     <p className="truncate text-xs text-slate-500">
-                      {p.department} • Yr {p.year_of_study}
+                      {p.department} • {formatBatch(p.batch, p.year_of_study)}
                     </p>
                   </div>
                 </div>
@@ -274,8 +276,8 @@ export function StudentDirectoryPage() {
                 <h2 className="text-xl font-bold text-slate-900">{selected.full_name}</h2>
                 <p className="text-sm text-slate-600">
                   {selected.department}
-                  {selected.programme ? ` • ${selected.programme}` : ""} • Year{" "}
-                  {selected.year_of_study}
+                  {selected.programme ? ` • ${selected.programme}` : ""} •{" "}
+                  {formatBatch(selected.batch, selected.year_of_study)}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2 text-xs">
                   {selected.github_url && (
