@@ -14,6 +14,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { StudentDashboard } from "./pages/StudentDashboard";
 import { StudentDirectoryPage } from "./pages/StudentDirectoryPage";
+import { TeamPage } from "./pages/TeamPage";
 
 export function App() {
   return (
@@ -77,6 +78,14 @@ export function App() {
             element={
               <ProtectedRoute allowedRoles={["student", "faculty", "admin"]}>
                 <StudentDirectoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/team"
+            element={
+              <ProtectedRoute allowedRoles={["student", "faculty", "admin"]}>
+                <TeamPage />
               </ProtectedRoute>
             }
           />

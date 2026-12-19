@@ -1,4 +1,4 @@
-import { Menu, X, CircleHelp, Megaphone, Rss, Bot, GraduationCap, LogOut, Newspaper, Search, ShieldCheck, UserCircle, Users } from "lucide-react";
+import { Code2, Menu, X, CircleHelp, Megaphone, Rss, Bot, GraduationCap, LogOut, Newspaper, Search, ShieldCheck, UserCircle, Users } from "lucide-react";
 import { useRef, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -16,6 +16,7 @@ const tasks: Record<string, string> = {
   "/faculty/rag": "Describe the experience you need and check the matching portfolio excerpts.",
   "/student": "Save your profile, then add individual projects and achievements.",
   "/directory": "Explore fellow students' portfolios, projects, skills, and achievements.",
+  "/team": "Meet the developers who built CampusFolio for the college.",
 };
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -75,6 +76,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     );
   }
   navItems.push({ to: "/contributions", label: user?.role === "admin" ? "Review submissions" : "Contributions", icon: Newspaper });
+  navItems.push({ to: "/team", label: "Team", icon: Code2 });
 
   return (
     <div className="portal min-h-screen">
