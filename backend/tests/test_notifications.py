@@ -109,3 +109,69 @@ async def test_live_notifications_for_notices_and_feed_posts(
         assert after_all.json()["unread_count"] == 0
     finally:
         broker.unsubscribe(student_id, queue)
+
+
+@pytest.mark.asyncio
+async def test_only_admins_receive_new_registration_notifications(
+    client: AsyncClient,
+    db_session: AsyncSession,
+) -> None:
+    from app.core.security import hash_password
+    from app.models.user import UserRole
+
+    admin = User(
+        email="notif.admin@uiet.edu",
+        full_name="Notif Admin",
+        password_hash=hash_password("AdminPass123!"),
+        role=UserRole.ADMIN,
+        status=AccountStatus.ACTIVE,
+    )
+    db_session.add(admin)
+    await db_session.commit()
+    admin_login = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "notif.admin@uiet.edu", "password": "AdminPass123!"},
+    )
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+
+    _, student_headers = await _register_active(
+        client,
+        db_session,
+        {
+            "email": "existing.stu@uiet.edu",
+            "full_name": "Existing Student",
+            "password": "Password123!",
+            "role": "student",
+            "department": "Information Technology",
+            "roll_number": "UE-EX-1",
+            "year_of_study": 2,
+        },
+    )
+
+    admin_q = broker.subscribe(admin.id, role="admin")
+    try:
+        reg = await client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "new.fac@uiet.edu",
+                "full_name": "Dr. New Faculty",
+                "password": "Password123!",
+                "role": "faculty",
+                "department": "Information Technology",
+                "employee_id": "EMP-NEW-9",
+            },
+        )
+        assert reg.status_code == 201
+
+        live = admin_q.get_nowait()
+        assert live["kind"] == "verification_request"
+        assert live["link"] == "/admin"
+
+        adm_res = await client.get("/api/v1/notifications", headers=admin_headers)
+        assert adm_res.json()["unread_count"] >= 1
+        assert any(i["kind"] == "verification_request" for i in adm_res.json()["items"])
+
+        stu_res = await client.get("/api/v1/notifications", headers=student_headers)
+        assert not any(i["kind"] == "verification_request" for i in stu_res.json()["items"])
+    finally:
+        broker.unsubscribe(admin.id, admin_q)

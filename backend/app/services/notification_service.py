@@ -30,6 +30,7 @@ class NotificationBroker:
 
     def __init__(self) -> None:
         self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any] | None]]] = {}
+        self._roles: dict[str, str] = {}
         self.shutting_down: bool = False
 
     def reset(self) -> None:
@@ -45,10 +46,13 @@ class NotificationBroker:
                 except asyncio.QueueFull:
                     pass
         self._subscribers.clear()
+        self._roles.clear()
 
-    def subscribe(self, user_id: str) -> asyncio.Queue[dict[str, Any] | None]:
+    def subscribe(self, user_id: str, role: str | None = None) -> asyncio.Queue[dict[str, Any] | None]:
         queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(maxsize=50)
         self._subscribers.setdefault(user_id, set()).add(queue)
+        if role:
+            self._roles[user_id] = role
         return queue
 
     def unsubscribe(self, user_id: str, queue: asyncio.Queue[dict[str, Any] | None]) -> None:
@@ -58,10 +62,18 @@ class NotificationBroker:
         conns.discard(queue)
         if not conns:
             self._subscribers.pop(user_id, None)
+            self._roles.pop(user_id, None)
 
-    def broadcast(self, event: dict[str, Any], exclude_user_id: str | None = None) -> None:
+    def broadcast(
+        self,
+        event: dict[str, Any],
+        exclude_user_id: str | None = None,
+        target_role: str | None = None,
+    ) -> None:
         for uid, queues in list(self._subscribers.items()):
             if exclude_user_id and uid == exclude_user_id:
+                continue
+            if target_role and self._roles.get(uid) != target_role:
                 continue
             for q in list(queues):
                 try:
@@ -81,6 +93,7 @@ async def publish_notification(
     message: str,
     link: str,
     actor_id: str | None = None,
+    target_role: str | None = None,
 ) -> Notification:
     notification = Notification(
         kind=kind,
@@ -88,25 +101,36 @@ async def publish_notification(
         message=message.strip()[:500],
         link=link,
         actor_id=actor_id,
+        target_role=target_role,
     )
     db.add(notification)
     await db.commit()
     await db.refresh(notification)
-    broker.broadcast(_serialize(notification, is_read=False), exclude_user_id=actor_id)
+    broker.broadcast(
+        _serialize(notification, is_read=False),
+        exclude_user_id=actor_id,
+        target_role=target_role,
+    )
     return notification
 
 
 async def list_notifications_for_user(
     db: AsyncSession,
     user_id: str,
+    role: str | None = None,
     limit: int = 20,
 ) -> dict[str, Any]:
     not_self = or_(Notification.actor_id.is_(None), Notification.actor_id != user_id)
+    role_filter = (
+        or_(Notification.target_role.is_(None), Notification.target_role == role)
+        if role
+        else Notification.target_role.is_(None)
+    )
     rows = list(
         (
             await db.execute(
                 select(Notification)
-                .where(not_self)
+                .where(not_self, role_filter)
                 .order_by(Notification.created_at.desc(), Notification.id.desc())
                 .limit(limit)
             )
@@ -126,13 +150,13 @@ async def list_notifications_for_user(
         .all()
     )
     total_visible = (
-        await db.execute(select(func.count(Notification.id)).where(not_self))
+        await db.execute(select(func.count(Notification.id)).where(not_self, role_filter))
     ).scalar_one()
     total_read = (
         await db.execute(
             select(func.count(NotificationRead.notification_id))
             .join(Notification, Notification.id == NotificationRead.notification_id)
-            .where(NotificationRead.user_id == user_id, not_self)
+            .where(NotificationRead.user_id == user_id, not_self, role_filter)
         )
     ).scalar_one()
 
@@ -155,10 +179,19 @@ async def mark_notification_read(
             await db.commit()
 
 
-async def mark_all_notifications_read(db: AsyncSession, user_id: str) -> None:
+async def mark_all_notifications_read(
+    db: AsyncSession,
+    user_id: str,
+    role: str | None = None,
+) -> None:
     not_self = or_(Notification.actor_id.is_(None), Notification.actor_id != user_id)
+    role_filter = (
+        or_(Notification.target_role.is_(None), Notification.target_role == role)
+        if role
+        else Notification.target_role.is_(None)
+    )
     all_ids = set(
-        (await db.execute(select(Notification.id).where(not_self))).scalars().all()
+        (await db.execute(select(Notification.id).where(not_self, role_filter))).scalars().all()
     )
     read_ids = set(
         (

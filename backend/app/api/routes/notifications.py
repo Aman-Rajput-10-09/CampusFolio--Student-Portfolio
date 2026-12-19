@@ -26,7 +26,9 @@ async def get_notifications(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    return await list_notifications_for_user(db, current_user.id, limit=limit)
+    return await list_notifications_for_user(
+        db, current_user.id, role=current_user.role.value, limit=limit
+    )
 
 
 @router.post("/{notification_id}/read", status_code=status.HTTP_204_NO_CONTENT)
@@ -44,7 +46,7 @@ async def read_all_notifications(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    await mark_all_notifications_read(db, current_user.id)
+    await mark_all_notifications_read(db, current_user.id, role=current_user.role.value)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -66,7 +68,7 @@ async def stream_notifications(
     if user is None or user.status != AccountStatus.ACTIVE:
         raise HTTPException(status_code=401, detail="User not authorized")
 
-    queue = broker.subscribe(user.id)
+    queue = broker.subscribe(user.id, role=user.role.value)
 
     async def event_generator():
         try:

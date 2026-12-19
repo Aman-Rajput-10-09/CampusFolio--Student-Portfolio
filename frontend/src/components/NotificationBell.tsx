@@ -1,4 +1,4 @@
-import { Award, Bell, Briefcase, CheckCheck, Code2, Megaphone, X } from "lucide-react";
+import { Award, Bell, Briefcase, CheckCheck, Code2, Megaphone, UserCheck, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiRequest, getStoredToken } from "../lib/api";
@@ -30,6 +30,13 @@ function relativeTime(iso: string): string {
 }
 
 function KindIcon({ kind }: { kind: string }) {
+  if (kind === "verification_request") {
+    return (
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+        <UserCheck className="h-4 w-4" />
+      </span>
+    );
+  }
   if (kind === "notice") {
     return (
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-700">

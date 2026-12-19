@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.security import create_access_token, hash_password, verify_password
+from app.services.notification_service import publish_notification
 from app.models.profile import FacultyProfile, StudentProfile
 from app.models.user import AccountStatus, User, UserRole
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserOut
@@ -81,6 +82,15 @@ async def register_user(db: AsyncSession, payload: RegisterRequest) -> User:
 
     await db.commit()
     await db.refresh(user)
+    await publish_notification(
+        db,
+        kind="verification_request",
+        title=f"New {user.role.value} awaiting verification",
+        message=f"{user.full_name} ({canonical_department}) requested access.",
+        link="/admin",
+        actor_id=user.id,
+        target_role="admin",
+    )
     return user
 
 
