@@ -27,6 +27,7 @@ def serialize_portfolio(profile: StudentProfile) -> StudentPortfolioOut:
         department=profile.department,
         programme=profile.programme,
         year_of_study=profile.year_of_study,
+        batch=profile.batch,
         cgpa=profile.cgpa,
         headline=profile.headline,
         bio=profile.bio,

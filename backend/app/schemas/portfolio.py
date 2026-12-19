@@ -57,6 +57,7 @@ class StudentProfileUpdate(BaseModel):
     programme: Programme | None = None
     department: str | None = Field(default=None, min_length=2, max_length=120)
     year_of_study: int | None = Field(default=None, ge=1, le=6)
+    batch: str | None = Field(default=None, max_length=20)
     cgpa: float | None = Field(default=None, ge=0.0, le=10.0)
     headline: str | None = Field(default=None, max_length=200)
     bio: str | None = Field(default=None, max_length=3000)
@@ -77,6 +78,7 @@ class StudentPortfolioOut(BaseModel):
     roll_number: str
     department: str
     year_of_study: int
+    batch: str | None = None
     cgpa: float | None = None
     headline: str
     bio: str
@@ -108,6 +110,7 @@ class PeerStudentSummaryOut(BaseModel):
     department: str
     programme: str | None = None
     year_of_study: int
+    batch: str | None = None
     headline: str
     skills: list[str] = Field(default_factory=list)
     avatar_url: str | None = None
@@ -124,6 +127,7 @@ class PeerPortfolioOut(BaseModel):
     department: str
     programme: str | None = None
     year_of_study: int
+    batch: str | None = None
     headline: str
     bio: str
     skills: list[str] = Field(default_factory=list)

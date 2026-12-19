@@ -162,6 +162,7 @@ async def list_peer_portfolios(
     q: str | None = Query(default=None),
     department: str | None = Query(default=None),
     year_of_study: int | None = Query(default=None, ge=1, le=6),
+    batch: str | None = Query(default=None),
     skill: str | None = Query(default=None),
     _: User = Depends(require_roles(UserRole.STUDENT, UserRole.FACULTY, UserRole.ADMIN)),
     db: AsyncSession = Depends(get_db),
@@ -182,6 +183,8 @@ async def list_peer_portfolios(
         stmt = stmt.where(StudentProfile.department.ilike(f"%{department.strip()}%"))
     if year_of_study is not None:
         stmt = stmt.where(StudentProfile.year_of_study == year_of_study)
+    if batch and batch.strip():
+        stmt = stmt.where(StudentProfile.batch == batch.strip())
 
     profiles = list((await db.execute(stmt)).scalars().all())
     if skill and skill.strip():
@@ -215,6 +218,7 @@ async def list_peer_portfolios(
             department=p.department,
             programme=getattr(p, "programme", None),
             year_of_study=p.year_of_study,
+            batch=p.batch,
             headline=p.headline,
             skills=list(p.skills or []),
             avatar_url=p.avatar_url,
@@ -256,6 +260,7 @@ async def get_peer_portfolio(
         department=p.department,
         programme=getattr(p, "programme", None),
         year_of_study=p.year_of_study,
+        batch=p.batch,
         headline=p.headline,
         bio=p.bio,
         skills=list(p.skills or []),

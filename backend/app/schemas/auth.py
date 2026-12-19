@@ -15,6 +15,7 @@ class RegisterRequest(BaseModel):
     # Student-specific fields
     roll_number: str | None = Field(default=None, max_length=64)
     year_of_study: int | None = Field(default=None, ge=1, le=6)
+    batch: str | None = Field(default=None, max_length=20)
 
     # Faculty-specific fields
     employee_id: str | None = Field(default=None, max_length=64)

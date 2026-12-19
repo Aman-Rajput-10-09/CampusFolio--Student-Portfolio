@@ -122,7 +122,7 @@ def _build_profile_text(profile: StudentProfile, user: User) -> str:
     cgpa_text = f"{profile.cgpa:.2f}" if profile.cgpa is not None else "N/A"
     return (
         f"Student: {user.full_name} ({profile.roll_number}). "
-        f"Department: {profile.department}. Year: {profile.year_of_study}. CGPA: {cgpa_text}. "
+        f"Department: {profile.department}. Batch: {profile.batch or profile.year_of_study}. CGPA: {cgpa_text}. "
         f"Headline: {profile.headline}. "
         f"Skills: {skills_text}. "
         f"Bio: {profile.bio}. "
@@ -306,6 +306,7 @@ async def retrieve_top_students_rag(
                 "roll_number": profile.roll_number,
                 "department": profile.department,
                 "year_of_study": profile.year_of_study,
+                "batch": profile.batch,
                 "cgpa": profile.cgpa,
                 "headline": profile.headline,
                 "skills": skills,

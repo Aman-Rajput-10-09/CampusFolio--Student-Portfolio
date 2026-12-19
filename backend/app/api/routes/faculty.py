@@ -19,6 +19,7 @@ async def search_students(
     q: str | None = Query(default=None, description="Keyword search across name, roll, headline, bio, skills, projects"),
     department: str | None = Query(default=None),
     year_of_study: int | None = Query(default=None, ge=1, le=6),
+    batch: str | None = Query(default=None),
     min_cgpa: float | None = Query(default=None, ge=0.0, le=10.0),
     skill: str | None = Query(default=None),
     _: User = Depends(require_roles(UserRole.FACULTY, UserRole.ADMIN)),
@@ -39,6 +40,8 @@ async def search_students(
         stmt = stmt.where(StudentProfile.department.ilike(f"%{department.strip()}%"))
     if year_of_study is not None:
         stmt = stmt.where(StudentProfile.year_of_study == year_of_study)
+    if batch and batch.strip():
+        stmt = stmt.where(StudentProfile.batch == batch.strip())
     if min_cgpa is not None:
         stmt = stmt.where(StudentProfile.cgpa >= min_cgpa)
 
@@ -85,6 +88,7 @@ async def search_students(
             roll_number=p.roll_number,
             department=p.department,
             year_of_study=p.year_of_study,
+            batch=p.batch,
             cgpa=p.cgpa,
             headline=p.headline,
             skills=list(p.skills or []),

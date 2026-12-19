@@ -10,6 +10,7 @@ class StudentSummaryOut(BaseModel):
     roll_number: str
     department: str
     year_of_study: int
+    batch: str | None = None
     cgpa: float | None = None
     headline: str
     skills: list[str]
@@ -22,6 +23,7 @@ class RagQueryRequest(BaseModel):
     top_k: int = Field(default=5, ge=1, le=20)
     department: str | None = None
     year_of_study: int | None = Field(default=None, ge=1, le=6)
+    batch: str | None = Field(default=None, max_length=20)
     min_cgpa: float | None = Field(default=None, ge=0.0, le=10.0)
 
 

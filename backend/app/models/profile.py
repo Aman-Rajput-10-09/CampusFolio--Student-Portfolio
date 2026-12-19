@@ -24,6 +24,7 @@ class StudentProfile(Base):
     department: Mapped[str] = mapped_column(String(120), index=True, nullable=False)
     programme: Mapped[str | None] = mapped_column(String(32), nullable=True)
     year_of_study: Mapped[int] = mapped_column(Integer, index=True, nullable=False, default=1)
+    batch: Mapped[str | None] = mapped_column(String(20), index=True, nullable=True)
     cgpa: Mapped[float | None] = mapped_column(Float, nullable=True, index=True)
     headline: Mapped[str] = mapped_column(String(200), default="", nullable=False)
     bio: Mapped[str] = mapped_column(Text, default="", nullable=False)

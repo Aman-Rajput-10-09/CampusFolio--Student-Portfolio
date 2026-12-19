@@ -2,6 +2,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.batch import derive_batch
 from app.core.config import get_settings
 from app.core.security import create_access_token, hash_password, verify_password
 from app.services.notification_service import publish_notification
@@ -61,12 +62,16 @@ async def register_user(db: AsyncSession, payload: RegisterRequest) -> User:
     await db.flush()
 
     if payload.role == "student":
+        batch_val = (payload.batch or "").strip() or derive_batch(
+            payload.roll_number, payload.year_of_study
+        )
         db.add(
             StudentProfile(
                 user_id=user.id,
                 roll_number=payload.roll_number.strip(),  # type: ignore[union-attr]
                 department=canonical_department,
                 year_of_study=payload.year_of_study or 1,
+                batch=batch_val,
             )
         )
     else:
