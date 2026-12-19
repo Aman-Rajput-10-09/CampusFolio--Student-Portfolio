@@ -1,3 +1,5 @@
+import { CampusFeed, NoticeBoard } from "./pages/Campus";
+import { ContributionsPage } from "./pages/ContributionsPage";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
@@ -18,6 +20,15 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/campus" element={
+            <ProtectedRoute allowedRoles={["student", "faculty", "admin"]}><CampusFeed /></ProtectedRoute>
+          } />
+          <Route path="/notices" element={
+            <ProtectedRoute allowedRoles={["student", "faculty", "admin"]}><NoticeBoard /></ProtectedRoute>
+          } />
+          <Route path="/contributions" element={
+            <ProtectedRoute allowedRoles={["student", "faculty", "admin"]}><ContributionsPage /></ProtectedRoute>
+          } />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route

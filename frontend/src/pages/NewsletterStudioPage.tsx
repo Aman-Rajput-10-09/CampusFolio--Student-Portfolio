@@ -247,6 +247,7 @@ export function NewsletterStudioPage() {
   const [edition, setEdition] = useState<StudioEdition | null>(null);
   const [doc, setDoc] = useState<StudioDocument | null>(null);
   const [themes, setThemes] = useState<StudioTheme[]>([]);
+  const [templateQuery, setTemplateQuery] = useState("");
   const [templates, setTemplates] = useState<StudioTemplate[]>([]);
   const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
 
@@ -258,6 +259,11 @@ export function NewsletterStudioPage() {
   const [zoom, setZoom] = useState(0.85);
   const [snapGrid, setSnapGrid] = useState(true);
   const [showGuides, setShowGuides] = useState(true);
+  const [mobilePane, setMobilePane] = useState("Canvas");
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [showChecks, setShowChecks] = useState(false);
+  const [actionError, setActionError] = useState("");
   const [previewMode, setPreviewMode] = useState(false);
   const [showTemplateModal, setShowTemplateModal] = useState(false);
 
@@ -265,11 +271,15 @@ export function NewsletterStudioPage() {
   const [historyFuture, setHistoryFuture] = useState<StudioDocument[]>([]);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "dirty" | "error">("saved");
   const [validation, setValidation] = useState<StudioValidationResult | null>(null);
+  const [exportError, setExportError] = useState("");
   const [exportJob, setExportJob] = useState<StudioExportJob | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState(false);
 
   // AI Assistant state
+  const [proposal, setProposal] = useState<{
+    version: number; operations: { op: string; page?: StudioPage; page_id?: string }[];
+  } | null>(null);
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiMessages, setAiMessages] = useState<{ role: "user" | "ai"; text: string }[]>([]);
@@ -293,7 +303,7 @@ export function NewsletterStudioPage() {
     const [ed, th, tpl, med] = await Promise.all([
       apiRequest<StudioEdition>(`/admin/studio/editions/${id}`),
       apiRequest<StudioTheme[]>("/admin/studio/themes"),
-      apiRequest<StudioTemplate[]>("/admin/studio/templates"),
+      apiRequest<StudioTemplate[]>(`/admin/studio/templates?edition_id=${id}`),
       apiRequest<MediaAsset[]>("/admin/media"),
     ]);
     setEdition(ed);
@@ -307,7 +317,7 @@ export function NewsletterStudioPage() {
   }, [id]);
 
   useEffect(() => {
-    loadAll();
+    loadAll().catch(() => setActionError("Could not load Studio. Check your connection and reopen the edition."));
   }, [loadAll]);
 
   const activePage = useMemo<StudioPage | null>(() => {
@@ -328,6 +338,7 @@ export function NewsletterStudioPage() {
   const persistDocument = useCallback(
     async (nextDoc: StudioDocument, summary = "Autosaved draft") => {
       if (!edition) return;
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
       setSaveState("saving");
       try {
         const res = await apiRequest<StudioEdition>(`/admin/studio/editions/${edition.id}`, {
@@ -341,9 +352,10 @@ export function NewsletterStudioPage() {
         });
         setEdition(res);
         setSaveState("saved");
+        return true;
       } catch {
-        // Retry once without strict version lock after network race
         setSaveState("error");
+        return false;
       }
     },
     [edition]
@@ -356,6 +368,7 @@ export function NewsletterStudioPage() {
         setHistoryFuture([]);
       }
       setDoc(nextDoc);
+      setValidation(null);
       setSaveState("dirty");
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = window.setTimeout(() => {
@@ -370,6 +383,7 @@ export function NewsletterStudioPage() {
     const prev = historyPast[historyPast.length - 1];
     setHistoryPast((p) => p.slice(0, -1));
     setHistoryFuture((f) => [structuredClone(doc), ...f]);
+    setValidation(null);
     setDoc(prev);
     persistDocument(prev, "Undo change");
   };
@@ -379,6 +393,7 @@ export function NewsletterStudioPage() {
     const next = historyFuture[0];
     setHistoryFuture((f) => f.slice(1));
     setHistoryPast((p) => [...p, structuredClone(doc)]);
+    setValidation(null);
     setDoc(next);
     persistDocument(next, "Redo change");
   };
@@ -406,6 +421,7 @@ export function NewsletterStudioPage() {
         el.size.height = clamp(snap(drag.origH + dy), 0.005, 1.0);
       }
       setDoc(nextDoc);
+      setValidation(null);
       setSaveState("dirty");
     },
     [activePage, doc, snapGrid]
@@ -472,6 +488,7 @@ export function NewsletterStudioPage() {
     const nextDoc = structuredClone(doc);
     nextDoc.pages.push(newPage);
     commitLocalDoc(nextDoc);
+    setMobilePane("Canvas");
     setActivePageId(newPage.id);
   };
 
@@ -481,8 +498,10 @@ export function NewsletterStudioPage() {
     pg.id = crypto.randomUUID();
     pg.elements = pg.elements.map((e) => ({ ...e, id: crypto.randomUUID() }));
     const nextDoc = structuredClone(doc);
-    nextDoc.pages.push(pg);
+    const back = nextDoc.pages.findIndex(page => page.template_key === "back_cover");
+    nextDoc.pages.splice(back < 0 ? nextDoc.pages.length : back, 0, pg);
     commitLocalDoc(nextDoc);
+    setMobilePane("Canvas");
     setActivePageId(pg.id);
     setShowTemplateModal(false);
   };
@@ -531,7 +550,7 @@ export function NewsletterStudioPage() {
         page_data: activePage,
       }),
     });
-    const tpls = await apiRequest<StudioTemplate[]>("/admin/studio/templates");
+    const tpls = await apiRequest<StudioTemplate[]>(`/admin/studio/templates?edition_id=${id}`);
     setTemplates(tpls);
   };
 
@@ -552,29 +571,44 @@ export function NewsletterStudioPage() {
       }
     );
     setEdition(res);
+    setValidation(null);
     setDoc(res.document);
   };
 
   const handleValidate = async () => {
-    if (!edition) return;
-    if (doc) await persistDocument(doc, "Saved before validate");
-    const res = await apiRequest<StudioValidationResult>(
-      `/admin/studio/editions/${edition.id}/validate`
-    );
-    setValidation(res);
+    if (!edition || !doc || checking) return;
+    setChecking(true);
+    setActionError("");
+    try {
+      if (!(await persistDocument(doc, "Saved before validate"))) return;
+      const res = await apiRequest<StudioValidationResult>(
+        `/admin/studio/editions/${edition.id}/validate`
+      );
+      setValidation(res);
+      setShowChecks(true);
+      setGuideOpen(false);
+    } catch {
+      setActionError("Could not check the layout. Try Check layout again.");
+    } finally {
+      setChecking(false);
+    }
   };
 
   const handlePublish = async () => {
-    if (!edition) return;
+    if (!edition || !window.confirm("Mark this edition as published? This saves a snapshot. Use Export PDF separately to download a copy.")) return;
+    setActionError("");
     setPublishing(true);
     try {
-      if (doc) await persistDocument(doc, "Saved before publish");
+      if (doc && !(await persistDocument(doc, "Saved before publish"))) return;
       const res = await apiRequest<StudioEdition>(
         `/admin/studio/editions/${edition.id}/publish`,
         { method: "POST" }
       );
       setEdition(res);
+      setValidation(null);
       setDoc(res.document);
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Could not publish. Check your connection and try again.");
     } finally {
       setPublishing(false);
     }
@@ -582,38 +616,56 @@ export function NewsletterStudioPage() {
 
   const handleExportPdf = async () => {
     if (!edition) return;
-    if (doc) await persistDocument(doc, "Saved before PDF export");
-    const job = await apiRequest<StudioExportJob>(
-      `/admin/studio/editions/${edition.id}/export-pdf`,
-      { method: "POST" }
-    );
-    setExportJob(job);
-
-    // Poll export job status
-    const poll = window.setInterval(async () => {
-      try {
-        const latest = await apiRequest<StudioExportJob>(`/admin/studio/exports/${job.id}`);
-        setExportJob(latest);
-        if (latest.status === "completed" || latest.status === "failed") {
-          window.clearInterval(poll);
-        }
-      } catch {
-        window.clearInterval(poll);
-      }
-    }, 900);
+    setExportError("");
+    if (doc && !(await persistDocument(doc, "Saved before PDF export"))) {
+      setExportError("Export stopped. Save your changes successfully before exporting.");
+      return;
+    }
+    try {
+      const job = await apiRequest<StudioExportJob>(
+        `/admin/studio/editions/${edition.id}/export-pdf`,
+        { method: "POST" }
+      );
+      setExportJob(job);
+    } catch {
+      setExportError("Could not start PDF export. Please retry.");
+    }
   };
+
+  useEffect(() => {
+    if (!exportJob || !["queued", "running"].includes(exportJob.status)) return;
+    let cancelled = false;
+    let failures = 0;
+    let timer: number;
+    const poll = async () => {
+      try {
+        const latest = await apiRequest<StudioExportJob>(`/admin/studio/exports/${exportJob.id}`);
+        if (!cancelled) setExportJob(latest);
+      } catch {
+        if (cancelled) return;
+        if (++failures < 4) timer = window.setTimeout(poll, 3000);
+        else {
+          setExportJob(null);
+          setExportError("Lost contact with the PDF exporter. Check your connection and retry.");
+        }
+      }
+    };
+    timer = window.setTimeout(poll, 2000);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [exportJob]);
 
   const handleAiSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!edition || !aiPrompt.trim()) return;
+    if (!edition || !aiPrompt.trim() || saveState !== "saved" || aiLoading) return;
+    setProposal(null);
     const text = aiPrompt.trim();
     setAiPrompt("");
     setAiMessages((prev) => [...prev, { role: "user", text }]);
     setAiLoading(true);
     try {
-      if (doc) setHistoryPast((p) => [...p.slice(-24), structuredClone(doc)]);
       const res = await apiRequest<{
         assistant_message: string;
+        operations: NonNullable<typeof proposal>["operations"];
         edition: StudioEdition;
         validation: StudioValidationResult;
       }>(`/admin/studio/editions/${edition.id}/ai-assist`, {
@@ -622,11 +674,12 @@ export function NewsletterStudioPage() {
           prompt: text,
           selected_page_id: activePage?.id || null,
           selected_element_ids: selectedElIds,
-          apply: true,
+          apply: false,
         }),
       });
-      setEdition(res.edition);
-      setDoc(res.edition.document);
+      if (res.operations.length) {
+        setProposal({ version: res.edition.doc_version, operations: res.operations });
+      }
       setValidation(res.validation);
       setAiMessages((prev) => [...prev, { role: "ai", text: res.assistant_message }]);
     } catch (err) {
@@ -635,6 +688,33 @@ export function NewsletterStudioPage() {
         { role: "ai", text: err instanceof ApiError ? err.message : "AI request failed." },
       ]);
     } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const applyProposal = async () => {
+    if (!edition || !doc || !proposal || saveState !== "saved" || aiLoading) return;
+    setAiLoading(true);
+    try {
+      const updated = await apiRequest<StudioEdition>(`/admin/studio/editions/${edition.id}/operations`, {
+        method: "POST",
+        body: JSON.stringify({ operations: proposal.operations, expected_version: proposal.version,
+          summary: "Applied design assistant proposal" }),
+      });
+      setHistoryPast(past => [...past.slice(-24), structuredClone(doc)]);
+      setHistoryFuture([]);
+      setEdition(updated);
+      setDoc(updated.document);
+      setValidation(null);
+      const first = proposal.operations[0];
+      const pageId = first.page?.id || first.page_id;
+      if (pageId) setActivePageId(pageId);
+      setSelectedElIds([]);
+      setAiMessages(prev => [...prev, { role: "ai", text: "Changes saved. Use Undo to restore the previous layout." }]);
+    } catch (err) {
+      setAiMessages(prev => [...prev, { role: "ai", text: err instanceof ApiError ? err.message : "Could not apply edits." }]);
+    } finally {
+      setProposal(null);
       setAiLoading(false);
     }
   };
@@ -672,28 +752,35 @@ export function NewsletterStudioPage() {
   if (!edition || !doc) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-400">
-        Loading Newsletter Design Studio...
+        {actionError ? <div role="alert">{actionError}
+          <button className="ml-3 underline" onClick={() => navigate("/admin/newsletters")}>Back to editions</button>
+        </div> : "Loading Newsletter Design Studio…"}
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-slate-950 text-slate-100">
+    <div className="flex h-dvh flex-col overflow-hidden bg-slate-950 text-slate-100">
       {/* ═══════════════ TOP TOOLBAR ═══════════════ */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-800 bg-slate-900 px-3">
+      <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 py-2 border-b border-slate-800 bg-slate-900 px-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
-            onClick={() => navigate("/admin/newsletters")}
+            onClick={async () => {
+              if (saveState === "saved" || (saveState !== "saving" && await persistDocument(doc, "Save before leaving"))) navigate("/admin/newsletters");
+            }}
+            disabled={saveState === "saving"}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
             title="Back to Editions"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
           <input
+            aria-label="Edition name"
+            title="Names this edition in your library. Edit the cover text on the page itself."
             value={doc.title}
             onChange={(e) => commitLocalDoc({ ...doc, title: e.target.value })}
-            className="min-w-[160px] rounded bg-transparent px-2 py-1 text-sm font-bold text-white hover:bg-slate-800 focus:bg-slate-800 focus:outline-none"
+            className="min-w-0 flex-1 rounded bg-transparent px-2 py-1 text-sm font-bold text-white hover:bg-slate-800 focus:bg-slate-800 focus:outline-none"
           />
           <span className="hidden rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-cyan-300 md:inline">
             {doc.academic_year}
@@ -707,7 +794,7 @@ export function NewsletterStudioPage() {
           >
             {edition.status}
           </span>
-          <span className="hidden text-[11px] text-slate-400 lg:inline">
+          <span role="status" className="whitespace-nowrap text-[11px] text-slate-300">
             {saveState === "saving"
               ? "Saving..."
               : saveState === "dirty"
@@ -718,7 +805,9 @@ export function NewsletterStudioPage() {
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button type="button" aria-expanded={guideOpen} onClick={() => setGuideOpen(!guideOpen)}
+            className="rounded-lg border border-cyan-700 px-2 py-1.5 text-xs font-semibold text-cyan-200">Studio guide</button>
           <button
             type="button"
             disabled={historyPast.length === 0}
@@ -753,16 +842,16 @@ export function NewsletterStudioPage() {
 
           <button
             type="button"
-            onClick={handleValidate}
+            disabled={checking || saveState === "saving"} onClick={handleValidate}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
           >
             <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
-            {validation ? `${validation.issue_count} Issues` : "Validate"}
+            {checking ? "Checking…" : "Check layout"}
           </button>
 
           <button
             type="button"
-            onClick={() => setPreviewMode((v) => !v)}
+            onClick={() => { setMobilePane("Canvas"); setPreviewMode((v) => !v); }}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
           >
             {previewMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -780,6 +869,7 @@ export function NewsletterStudioPage() {
 
           <button
             type="button"
+            disabled={saveState === "saving" || exportJob?.status === "queued" || exportJob?.status === "running"}
             onClick={handleExportPdf}
             className="inline-flex items-center gap-1 rounded-lg bg-cyan-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-cyan-400"
           >
@@ -789,7 +879,7 @@ export function NewsletterStudioPage() {
 
           <button
             type="button"
-            disabled={publishing}
+            disabled={publishing || saveState === "saving"}
             onClick={handlePublish}
             className="inline-flex items-center gap-1 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-60"
           >
@@ -799,7 +889,39 @@ export function NewsletterStudioPage() {
         </div>
       </header>
 
-      {/* Export Job Status Banner */}
+      {guideOpen && <section className="grid max-h-[30dvh] shrink-0 gap-4 overflow-y-auto border-b border-cyan-900 bg-slate-900 p-4 text-xs leading-relaxed text-slate-300 md:grid-cols-3">
+        <div><h2 className="font-bold text-cyan-200">1 · Choose a page</h2>
+          Pick a thumbnail in Pages. Double-click text to rewrite it. Select an item to change its style in Properties.
+          <button className="mt-1 block text-white underline" onClick={() => { setGuideOpen(false); setMobilePane("Canvas"); setShowTemplateModal(true); }}>Add a page from a template</button>
+        </div>
+        <div><h2 className="font-bold text-cyan-200">2 · Adjust the design</h2>
+          Drag items to move them. Snap aligns them to the grid. Guides show the print margins. The AI Bot suggests changes for you to approve.
+          <button className="mt-1 block text-white underline" onClick={() => { setGuideOpen(false); setMobilePane("Tools"); setRightTab("ai"); }}>Open design assistant</button>
+        </div>
+        <div><h2 className="font-bold text-cyan-200">3 · Check and share</h2>
+          Wait for Saved, then check the layout and preview each page. Export PDF prepares a download. Publish records a snapshot without sending email.
+        </div>
+      </section>}
+      {saveState === "error" && <p role="alert" className="bg-rose-950 p-2 text-sm">Changes could not be saved. Keep this tab open and retry Save before leaving.</p>}
+      {actionError && <p role="alert" className="bg-rose-950 p-2 text-sm">{actionError}</p>}
+      {validation && showChecks && <section className="max-h-[25dvh] shrink-0 overflow-auto bg-slate-800 p-3 text-xs">
+        <div className="flex justify-between gap-3">
+          <strong role="status">{validation.issue_count ? "Select an issue to open its page" : "No layout issues found. Preview the pages to check names, dates and photos."}</strong>
+          <button className="underline" onClick={() => setShowChecks(false)}>Hide checks</button>
+        </div>
+        {validation.issues.map((issue, i) => <button key={i} className="mt-2 block text-left text-amber-100 hover:underline"
+          onClick={() => {
+            setActivePageId(issue.page_id);
+            setSelectedElIds(issue.element_id ? [issue.element_id] : []);
+            setPreviewMode(false);
+            setRightTab("properties");
+            setMobilePane("Canvas");
+            document.getElementById("thumbnail-" + issue.page_id)?.scrollIntoView?.({ block: "nearest" });
+          }}>
+          <b>{issue.page_title}</b> · {issue.message} {issue.suggestion}
+        </button>)}
+      </section>}
+      {exportError && <div role="alert" className="bg-red-950 p-3 text-sm text-red-100">{exportError}</div>}
       {exportJob && (
         <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/95 px-4 py-2 text-xs">
           <span>
@@ -828,10 +950,14 @@ export function NewsletterStudioPage() {
         </div>
       )}
 
+      <nav aria-label="Studio panels" className="grid shrink-0 grid-cols-3 bg-slate-900 text-xs lg:hidden">
+        {["Pages", "Canvas", "Tools"].map(name => <button key={name} className="p-2 aria-pressed:bg-cyan-800"
+          aria-pressed={mobilePane === name} onClick={() => setMobilePane(name)}>{name}</button>)}
+      </nav>
       {/* ═══════════════ 3-PANE STUDIO WORKSPACE ═══════════════ */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* LEFT SIDEBAR: PAGE NAVIGATOR */}
-        <aside className="flex w-56 shrink-0 flex-col border-r border-slate-800 bg-slate-900/70">
+        <aside className={`${mobilePane === "Pages" ? "flex" : "hidden"} lg:flex w-full lg:w-56 shrink-0 flex-col border-r border-slate-800 bg-slate-900/70`}>
           <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2.5">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
               Pages ({doc.pages.length})
@@ -856,13 +982,29 @@ export function NewsletterStudioPage() {
             </div>
           </div>
 
+          <select
+            aria-label="Jump to page"
+            className="mx-3 mt-2 rounded-lg border border-slate-700 bg-slate-900 p-2 text-xs text-white"
+            value={activePage?.id}
+            onChange={e => {
+              setActivePageId(e.target.value);
+              setSelectedElIds([]);
+              document.getElementById(`thumbnail-${e.target.value}`)?.scrollIntoView({ block: "nearest" });
+            }}
+          >
+            {doc.pages.map((page, index) => (
+              <option value={page.id} key={page.id}>{index + 1} · {page.title}</option>
+            ))}
+          </select>
           <div className="flex-1 space-y-3 overflow-y-auto p-3">
             {doc.pages.map((pg, idx) => {
               const isActive = activePage?.id === pg.id;
               return (
                 <div
                   key={pg.id}
+                  id={`thumbnail-${pg.id}`}
                   onClick={() => {
+                    setMobilePane("Canvas");
                     setActivePageId(pg.id);
                     setSelectedElIds([]);
                   }}
@@ -902,7 +1044,7 @@ export function NewsletterStudioPage() {
                           <StudioElementRenderer
                             element={el}
                             theme={doc.theme}
-                            scale={0.19}
+                            scale={112 / 794}
                             thumbnail
                           />
                         </div>
@@ -971,13 +1113,13 @@ export function NewsletterStudioPage() {
         </aside>
 
         {/* CENTER: INTERACTIVE A4 DESIGN CANVAS */}
-        <main className="flex min-w-0 flex-1 flex-col bg-slate-950">
+        <main className={`${mobilePane === "Canvas" ? "flex" : "hidden"} lg:flex min-w-0 flex-1 flex-col bg-slate-950`}>
           {/* Canvas sub-toolbar */}
-          <div className="flex h-10 shrink-0 items-center justify-between border-b border-slate-800 bg-slate-900/40 px-4 text-xs">
+          <div className="flex h-10 shrink-0 items-center justify-between overflow-x-auto whitespace-nowrap border-b border-slate-800 bg-slate-900/40 px-4 text-xs">
             <div className="flex items-center gap-2">
               {activePage && (
                 <input
-                  value={activePage.title}
+                  aria-label="Page name in the navigator" value={activePage.title}
                   onChange={(e) => {
                     const nextDoc = structuredClone(doc);
                     const pg = nextDoc.pages.find((p) => p.id === activePage.id);
@@ -1018,7 +1160,7 @@ export function NewsletterStudioPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setZoom((z) => clamp(z - 0.1, 0.4, 1.5))}
+                aria-label="Zoom out" onClick={() => setZoom((z) => clamp(z - 0.1, 0.4, 1.5))}
                 className="rounded p-1 text-slate-300 hover:bg-slate-800"
               >
                 <ZoomOut className="h-3.5 w-3.5" />
@@ -1028,7 +1170,7 @@ export function NewsletterStudioPage() {
               </span>
               <button
                 type="button"
-                onClick={() => setZoom((z) => clamp(z + 0.1, 0.4, 1.5))}
+                aria-label="Zoom in" onClick={() => setZoom((z) => clamp(z + 0.1, 0.4, 1.5))}
                 className="rounded p-1 text-slate-300 hover:bg-slate-800"
               >
                 <ZoomIn className="h-3.5 w-3.5" />
@@ -1038,7 +1180,7 @@ export function NewsletterStudioPage() {
 
           {/* Scrollable canvas stage */}
           <div
-            className="flex flex-1 items-start justify-center overflow-auto p-8"
+            className="flex flex-1 items-start overflow-auto p-3 lg:p-8"
             onPointerMove={handleCanvasPointerMove}
             onPointerUp={handleCanvasPointerUp}
             onClick={() => {
@@ -1049,7 +1191,7 @@ export function NewsletterStudioPage() {
             {activePage && (
               <div
                 ref={canvasRef}
-                className="relative shrink-0 overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+                className="relative mx-auto shrink-0 overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
                 style={{
                   width: BASE_W * zoom,
                   height: BASE_H * zoom,
@@ -1152,7 +1294,7 @@ export function NewsletterStudioPage() {
                           <StudioElementRenderer
                             element={el}
                             theme={doc.theme}
-                            scale={zoom * 0.78}
+                            scale={zoom * 0.75}
                           />
                         )}
 
@@ -1184,7 +1326,7 @@ export function NewsletterStudioPage() {
         </main>
 
         {/* RIGHT SIDEBAR: PROPERTIES / INSERT / AI ASSISTANT */}
-        <aside className="flex w-72 shrink-0 flex-col border-l border-slate-800 bg-slate-900/70">
+        <aside className={`${mobilePane === "Tools" ? "flex" : "hidden"} lg:flex w-full lg:w-72 shrink-0 flex-col border-l border-slate-800 bg-slate-900/70`}>
           <div className="grid grid-cols-3 border-b border-slate-800 text-[11px] font-bold">
             <button
               type="button"
@@ -1228,8 +1370,7 @@ export function NewsletterStudioPage() {
                 {!selectedEl ? (
                   <div className="space-y-4">
                     <div className="text-slate-400">
-                      Click any element on the canvas to edit its properties, or customize page
-                      background below:
+                      Select an item on the page to edit its appearance. Double-click text to rewrite it.
                     </div>
                     {activePage && (
                       <div>
@@ -1520,16 +1661,16 @@ export function NewsletterStudioPage() {
                     <div className="mb-1 flex items-center gap-1.5 font-bold text-cyan-300">
                       <Bot className="h-3.5 w-3.5" /> AI Design Assistant
                     </div>
-                    Ask me to modify this page, change colors/theme, add Top-N students, faculty
-                    directory, charts, or HOD messages.
+                    Ask about coverage, move a section or style a specific page. Review each proposal before applying it.
                   </div>
 
                   <div className="flex flex-wrap gap-1.5">
                     {[
-                      "Change heading color to gold",
-                      "Add a placement statistics page with charts",
-                      "Add top 6 students page",
-                      "Apply navy and gold theme",
+                      "Review coverage and layout",
+                      "Add startups, M.Tech and clubs",
+                      "Move startups before clubs",
+                      "Center headings on this page",
+                      "Apply Campus Print theme",
                     ].map((s) => (
                       <button
                         key={s}
@@ -1554,11 +1695,25 @@ export function NewsletterStudioPage() {
                       <span className="mb-0.5 block text-[9px] font-bold uppercase tracking-wider opacity-60">
                         {m.role === "user" ? "You" : "AI Studio"}
                       </span>
-                      {m.text}
+                      <span className="whitespace-pre-line">{m.text}</span>
                     </div>
                   ))}
                 </div>
 
+                {proposal && (
+                  <div className="space-y-2 rounded-lg border border-cyan-600 p-3 text-xs">
+                    {edition.doc_version !== proposal.version || saveState !== "saved" ? (
+                      <p>The draft changed. Ask again after saving.</p>
+                    ) : (
+                      <button type="button" disabled={aiLoading} onClick={applyProposal}
+                        className="mr-3 rounded bg-cyan-400 px-3 py-2 font-bold text-slate-950">
+                        Apply changes ({proposal.operations.length})
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setProposal(null)}>Discard</button>
+                  </div>
+                )}
+                {saveState !== "saved" && <p role="status" className="text-amber-200">Save your changes before asking the assistant.</p>}
                 <form onSubmit={handleAiSend} className="flex gap-1.5 border-t border-slate-800 pt-3">
                   <input
                     value={aiPrompt}
@@ -1568,7 +1723,7 @@ export function NewsletterStudioPage() {
                   />
                   <button
                     type="submit"
-                    disabled={aiLoading}
+                    aria-label="Send design request" disabled={aiLoading || !aiPrompt.trim() || saveState !== "saved"}
                     className="rounded-lg bg-cyan-500 px-2.5 text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
                   >
                     {aiLoading ? <Sparkles className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
@@ -1594,8 +1749,12 @@ export function NewsletterStudioPage() {
                 Close
               </button>
             </div>
+            <input type="search" placeholder="Search sections, layouts and fields" value={templateQuery}
+              onChange={e => setTemplateQuery(e.target.value)}
+              className="mb-4 w-full rounded-lg border border-slate-700 bg-slate-800 p-3 text-sm text-white" />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {templates.map((tpl) => (
+              {templates.filter(tpl => [tpl.name, tpl.category, tpl.description].join(" ").toLowerCase()
+                .includes(templateQuery.trim().toLowerCase())).map((tpl) => (
                 <button
                   key={tpl.id}
                   type="button"

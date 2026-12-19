@@ -1,3 +1,4 @@
+import { Avatar } from "../components/Avatar";
 import { Award, Bot, FolderGit2, Search, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -46,12 +47,12 @@ export function FacultyDashboard() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Student Directory</h1>
           <p className="mt-1 text-sm text-slate-600">
-            Filter verified student portfolios by department, year, CGPA, skills, or keywords.
+            Results update as you type. Start with a name or skill and add filters to narrow the list.
           </p>
         </div>
         <Link to="/faculty/rag" className="btn-primary">
           <Bot className="h-4 w-4" />
-          Ask AI RAG Bot
+          Ask AI Portfolio Bot
         </Link>
       </div>
 
@@ -59,26 +60,26 @@ export function FacultyDashboard() {
         <div className="relative md:col-span-2">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
-            value={q}
+            aria-label="Search portfolios" value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search name, project, bio, roll number..."
             className="input-field !pl-9"
           />
         </div>
         <input
-          value={department}
+          aria-label="Department" value={department}
           onChange={(e) => setDepartment(e.target.value)}
           placeholder="Department"
           className="input-field"
         />
         <input
-          value={skill}
+          aria-label="Skill" value={skill}
           onChange={(e) => setSkill(e.target.value)}
           placeholder="Skill (e.g. FastAPI)"
           className="input-field"
         />
         <div className="flex gap-2">
-          <select value={year} onChange={(e) => setYear(e.target.value)} className="input-field">
+          <select aria-label="Year of study" value={year} onChange={(e) => setYear(e.target.value)} className="input-field">
             <option value="">Any Yr</option>
             {[1, 2, 3, 4, 5, 6].map((y) => (
               <option key={y} value={y}>
@@ -91,7 +92,7 @@ export function FacultyDashboard() {
             step="0.1"
             min="0"
             max="10"
-            value={minCgpa}
+            aria-label="Minimum CGPA" value={minCgpa}
             onChange={(e) => setMinCgpa(e.target.value)}
             placeholder="Min CGPA"
             className="input-field"
@@ -99,6 +100,8 @@ export function FacultyDashboard() {
         </div>
       </div>
 
+      {(q || department || skill || year || minCgpa) && <button className="mb-4 text-sm font-semibold text-brand-700 underline"
+        onClick={() => { setQ(""); setDepartment(""); setSkill(""); setYear(""); setMinCgpa(""); }}>Clear all filters</button>}
       {loading ? (
         <div className="card p-10 text-center text-sm text-slate-500">Searching students...</div>
       ) : students.length === 0 ? (
@@ -111,7 +114,8 @@ export function FacultyDashboard() {
             <div key={s.student_id} className="card flex flex-col justify-between p-5">
               <div>
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <Avatar name={s.full_name} src={s.avatar_url}/>
+                  <div className="min-w-0 flex-1 break-words">
                     <h3 className="font-semibold text-slate-900">{s.full_name}</h3>
                     <p className="text-xs text-slate-500">
                       {s.roll_number} • {s.department} • Year {s.year_of_study}
@@ -128,7 +132,7 @@ export function FacultyDashboard() {
                   {s.skills.slice(0, 5).map((sk) => (
                     <span
                       key={sk}
-                      className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700"
+                      className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700"
                     >
                       {sk}
                     </span>
@@ -160,7 +164,8 @@ export function FacultyDashboard() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
-              <div>
+              <Avatar name={selected.full_name} src={selected.avatar_url} size={60}/>
+              <div className="min-w-0 flex-1 break-words">
                 <h2 className="text-xl font-bold text-slate-900">{selected.full_name}</h2>
                 <p className="text-sm text-slate-600">
                   {selected.roll_number} • {selected.department} • Year {selected.year_of_study}
@@ -184,7 +189,7 @@ export function FacultyDashboard() {
               {selected.skills.map((sk) => (
                 <span
                   key={sk}
-                  className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700"
+                  className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700"
                 >
                   {sk}
                 </span>

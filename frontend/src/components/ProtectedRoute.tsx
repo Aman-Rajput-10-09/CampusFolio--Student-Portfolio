@@ -4,8 +4,7 @@ import type { UserRole } from "../types";
 
 export function roleHome(role: UserRole): string {
   if (role === "admin") return "/admin";
-  if (role === "faculty") return "/faculty";
-  return "/student";
+  return "/campus";
 }
 
 export function ProtectedRoute({

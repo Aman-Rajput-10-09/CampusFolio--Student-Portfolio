@@ -11,10 +11,12 @@ export function AdminDashboard() {
   const [statusFilter, setStatusFilter] = useState<AccountStatus | "">("pending_approval");
   const [roleFilter, setRoleFilter] = useState<UserRole | "">("");
   const [search, setSearch] = useState("");
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
+    setError("");
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -27,6 +29,8 @@ export function AdminDashboard() {
       ]);
       setStats(statsRes);
       setUsers(usersRes);
+    } catch {
+      setError("Could not update the account list. Choose Refresh to try again.");
     } finally {
       setLoading(false);
     }
@@ -48,6 +52,8 @@ export function AdminDashboard() {
         body: JSON.stringify({ action, reason }),
       });
       await loadData();
+    } catch {
+      setError("Account update failed. Refresh the list and check the status before trying again.");
     } finally {
       setBusyId(null);
     }
@@ -68,7 +74,7 @@ export function AdminDashboard() {
             Admin Verification Console
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Review pending registrations, verify student and faculty accounts, and manage access.
+            Check registration details before approving access. Choose All Statuses to find existing accounts.
           </p>
         </div>
         <button onClick={loadData} className="btn-secondary">
@@ -77,6 +83,7 @@ export function AdminDashboard() {
         </button>
       </div>
 
+      {error && <p role="alert" className="mb-4 text-sm text-rose-700">{error}</p>}
       <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {statCards.map((c) => {
           const Icon = c.icon;
@@ -199,7 +206,7 @@ export function AdminDashboard() {
                         {u.status === "active" && u.role !== "admin" && (
                           <button
                             disabled={busyId === u.id}
-                            onClick={() => handleAction(u.id, "suspend")}
+                            onClick={() => { if (window.confirm("Suspend access for " + u.full_name + "? Choose Activate to restore access later.")) handleAction(u.id, "suspend"); }}
                             className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
                             <Ban className="h-3.5 w-3.5" />

@@ -54,6 +54,10 @@ export async function apiRequest<T>(
       body && typeof body === "object" && "detail" in body
         ? String((body as { detail: unknown }).detail)
         : `Request failed with status ${res.status}`;
+    if (Array.isArray((body as { detail?: unknown } | null)?.detail)) {
+      const errors = (body as { detail: { msg: string }[] }).detail;
+      throw new ApiError(errors.map(error => error.msg).join(" "), res.status);
+    }
     throw new ApiError(detail, res.status);
   }
 

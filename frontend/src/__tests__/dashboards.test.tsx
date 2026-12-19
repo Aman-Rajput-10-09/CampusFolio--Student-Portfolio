@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../context/AuthContext";
+import { StudentDashboard } from "../pages/StudentDashboard";
 import { AdminDashboard } from "../pages/AdminDashboard";
 import { FacultyRagBot } from "../pages/FacultyRagBot";
 
@@ -132,7 +133,7 @@ describe("Admin & Faculty RAG UI", () => {
       screen.getByPlaceholderText(/find top students/i),
       "FastAPI and PyTorch"
     );
-    await user.click(screen.getByRole("button", { name: /ask rag bot/i }));
+    await user.click(screen.getByRole("button", { name: /search portfolios/i }));
 
     await waitFor(() => {
       expect(screen.getByText("Ananya Verma")).toBeInTheDocument();
@@ -140,4 +141,35 @@ describe("Admin & Faculty RAG UI", () => {
       expect(screen.getByText(/medical rag copilot/i)).toBeInTheDocument();
     });
   });
+});
+
+it("starts read-only, discards cancelled edits and separates saving from sharing", async () => {
+  const user = userEvent.setup();
+  const profile = { full_name: "Student", department: "IT", year_of_study: 1, headline: "Original",
+    bio: "", skills: [], github_url: "", linkedin_url: "", resume_summary: "", projects: [], achievements: [] };
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify(profile),
+    { headers: { "Content-Type": "application/json" } }));
+  render(<MemoryRouter><AuthProvider><StudentDashboard /></AuthProvider></MemoryRouter>);
+  const edit = await screen.findByRole("button", { name: "Edit profile" });
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await user.click(edit);
+  await user.type(screen.getByLabelText("Headline"), " draft");
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByText("Original")).toBeInTheDocument();
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+  await user.click(edit);
+  expect(screen.getByLabelText("Headline")).toHaveValue("Original");
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(await screen.findByText("Profile saved.")).toBeInTheDocument();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Add project" }));
+  await user.type(screen.getByLabelText(/Project name/), "Weather station");
+  await user.click(screen.getByRole("button", { name: "Save project" }));
+  expect(await screen.findByText(/Project added to your portfolio/)).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Add project" }));
+  await user.type(screen.getByLabelText(/Project name/), "Robot");
+  await user.click(screen.getAllByRole("button", { name: /Save & share/ })[0]);
+  expect(await screen.findByText(/Project saved and shared/)).toBeInTheDocument();
+  const saves = fetch.mock.calls.filter(([, init]) => init?.method === "POST");
+  expect(saves.map(([, init]) => JSON.parse(String(init?.body)).share_on_feed)).toEqual([false, true]);
 });

@@ -31,6 +31,7 @@ export interface AdminStats {
 }
 
 export interface Project {
+  shared_at?: string | null;
   id: string;
   title: string;
   description: string;
@@ -41,6 +42,7 @@ export interface Project {
 }
 
 export interface Achievement {
+  shared_at?: string | null;
   id: string;
   title: string;
   category: string;
@@ -52,6 +54,7 @@ export interface Achievement {
 }
 
 export interface StudentPortfolio {
+  programme?: string | null;
   id: string;
   user_id: string;
   full_name: string;
@@ -75,6 +78,7 @@ export interface StudentPortfolio {
 }
 
 export interface StudentSummary {
+  avatar_url?: string | null;
   student_id: string;
   profile_id: string;
   full_name: string;

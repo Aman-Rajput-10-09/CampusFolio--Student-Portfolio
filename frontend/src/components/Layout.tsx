@@ -1,82 +1,99 @@
-import { Bot, GraduationCap, LogOut, Newspaper, Search, ShieldCheck, UserCircle } from "lucide-react";
+import { Menu, X, CircleHelp, Megaphone, Rss, Bot, GraduationCap, LogOut, Newspaper, Search, ShieldCheck, UserCircle } from "lucide-react";
+import { useRef, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+
+const tasks: Record<string, string> = {
+  "/campus": "Browse projects, internships and achievements shared by students.",
+  "/notices": "Read current announcements from faculty and administrators.",
+  "/admin": "Check registrations and approve access. An active account can sign in.",
+  "/admin/newsletters": "Build an issue from department records, or reopen a saved draft in Studio.",
+  "/faculty": "Filter by name, skill or year and open a student’s full portfolio.",
+  "/faculty/rag": "Describe the experience you need and check the matching portfolio excerpts.",
+  "/student": "Save your profile, then add individual projects and achievements.",
+};
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-
+  const [menu, setMenu] = useState(false);
+  const help = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { setMenu(false); }, [location.pathname]);
+  useEffect(() => {
+    const close = (event: Event) => {
+      if (help.current && !help.current.contains(event.target as Node)) help.current.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, []);
   const handleLogout = () => {
     logout();
     navigate("/login");
   };
-
-  const navItems =
-    user?.role === "admin"
-      ? [
-          { to: "/admin", label: "Verifications & Users", icon: ShieldCheck },
-          { to: "/admin/newsletters", label: "Annual Newsletter", icon: Newspaper },
-        ]
-      : user?.role === "faculty"
-        ? [
-            { to: "/faculty", label: "Student Directory", icon: Search },
-            { to: "/faculty/rag", label: "AI Portfolio Bot", icon: Bot },
-          ]
-        : [{ to: "/student", label: "My Portfolio", icon: UserCircle }];
+  const navItems = [
+    { to: "/campus", label: "Campus Feed", icon: Rss },
+    { to: "/notices", label: "Notice Board", icon: Megaphone },
+  ];
+  if (user?.role === "admin") {
+    navItems.unshift({ to: "/admin", label: "Verifications & Users", icon: ShieldCheck });
+    navItems.push({ to: "/admin/newsletters", label: "Annual Newsletter", icon: Newspaper });
+  } else if (user?.role === "faculty") {
+    navItems.push({ to: "/faculty", label: "Student Directory", icon: Search },
+      { to: "/faculty/rag", label: "AI Portfolio Bot", icon: Bot });
+  } else {
+    navItems.push({ to: "/student", label: "My Portfolio", icon: UserCircle });
+  }
+  navItems.push({ to: "/contributions", label: user?.role === "admin" ? "Review submissions" : "Contributions", icon: Newspaper });
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-8">
-            <Link to="/" className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white shadow-sm">
-                <GraduationCap className="h-5 w-5" />
+    <div className="portal min-h-screen">
+      <header className="sticky top-0 z-30 border-b border-[#dce6e3] bg-white/95 backdrop-blur-lg">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 px-4 sm:px-6 lg:px-8">
+          <Link to="/" className="flex h-16 items-center gap-2.5">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-900 text-white">
+              <GraduationCap size={23} />
+            </span>
+            <span className="wordmark text-xl font-extrabold">Campus<span className="text-brand-600">Folio</span></span>
+          </Link>
+          <nav id="main-nav" aria-label="Main" className={(menu ? "grid " : "hidden ") +
+            "order-last w-full gap-1 pb-3 sm:flex sm:gap-5 sm:overflow-x-auto sm:pb-0 xl:order-none xl:w-auto xl:gap-6"}>
+            {navItems.map(({ icon: Icon, to, label }) => {
+              const active = location.pathname === to;
+              return <Link to={to} key={to} onClick={() => setMenu(false)} aria-current={active ? "page" : undefined}
+                className={"flex h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold sm:rounded-none sm:border-b-[3px] sm:px-0 sm:text-[13px] xl:h-[72px] " +
+                  (active ? "border-brand-600 bg-brand-50 text-brand-700 sm:bg-transparent" : "border-transparent text-slate-600 hover:text-brand-700")}>
+                <Icon size={17} />{label}
+              </Link>;
+            })}
+          </nav>
+          {user && <div className="flex items-center gap-3">
+            <button className="order-last p-1.5 sm:hidden" aria-label="Navigation" aria-expanded={menu} aria-controls="main-nav"
+              onClick={() => setMenu(!menu)}>{menu ? <X size={22}/> : <Menu size={22}/>}</button>
+            <details className="relative" ref={help} key={location.pathname}
+              onKeyDown={e => { if (e.key === "Escape") e.currentTarget.open = false; }}>
+              <summary aria-label="Where do I start?" title="Where do I start?" className="flex cursor-pointer list-none rounded-full p-2 text-slate-500 hover:bg-slate-100">
+                <CircleHelp size={20} />
+              </summary>
+              <div className="card absolute -right-24 top-12 z-40 max-h-[70vh] w-[min(88vw,360px)] overflow-y-auto p-3 shadow-xl">
+                <h2 className="p-2 font-bold">Where do I start?</h2>
+                {navItems.map(item => <Link key={item.to} to={item.to} onClick={() => { if (help.current) help.current.open = false; }}
+                  className="block rounded-xl p-2 text-sm hover:bg-brand-50">
+                  <strong className="text-brand-700">{item.label} →</strong>
+                  <span className="block text-xs leading-relaxed text-slate-600">{tasks[item.to] || (user.role === "admin"
+                    ? "Check submitted stories before building the annual issue."
+                    : "Send a story to the newsletter team and track feedback.")}</span>
+                </Link>)}
               </div>
-              <div>
-                <div className="text-sm font-bold tracking-tight text-slate-900">CampusFolio</div>
-                <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  {user?.role || "Portal"}
-                </div>
-              </div>
-            </Link>
-            <nav className="hidden items-center gap-1 md:flex">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = location.pathname === item.to;
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition ${
-                      active
-                        ? "bg-brand-50 text-brand-700"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-          {user && (
-            <div className="flex items-center gap-4">
-              <div className="hidden text-right sm:block">
-                <div className="text-sm font-medium text-slate-900">{user.full_name}</div>
-                <div className="text-xs text-slate-500">{user.email}</div>
-              </div>
-              <button onClick={handleLogout} className="btn-secondary !px-3 !py-1.5 text-xs">
-                <LogOut className="h-3.5 w-3.5" />
-                Sign out
-              </button>
-            </div>
-          )}
+            </details>
+            <button onClick={handleLogout} title="Sign out" aria-label="Sign out"
+              className="flex items-center gap-1.5 border-l border-slate-200 py-1 pl-3 text-xs font-semibold text-slate-600 hover:text-brand-700">
+              <LogOut size={17}/><span className="hidden sm:inline">Sign out</span>
+            </button>
+          </div>}
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">{children}</main>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-9">{children}</main>
     </div>
   );
 }

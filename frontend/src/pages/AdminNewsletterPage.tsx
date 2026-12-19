@@ -106,10 +106,10 @@ export function AdminNewsletterPage() {
   const [theme, setTheme] = useState<NewsletterTheme>("uiet_dark");
   const [studentsPerPage, setStudentsPerPage] = useState(2);
   const [includeCharts, setIncludeCharts] = useState(true);
-  const [includeSpotlight, setIncludeSpotlight] = useState(true);
+  const [includeSpotlight, setIncludeSpotlight] = useState(false);
 
   // Step 2: Students
-  const [studentMode, setStudentMode] = useState<"top" | "all" | "pick">("top");
+  const [studentMode, setStudentMode] = useState<"top" | "all" | "pick">("all");
   const [topN, setTopN] = useState<number>(6);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [aiQuery, setAiQuery] = useState("");
@@ -256,7 +256,7 @@ export function AdminNewsletterPage() {
           include_spotlight: includeSpotlight,
           include_faculty: true,
           include_publications: true,
-          include_placements: true,
+          include_placements: false,
         }),
       });
 

@@ -101,9 +101,10 @@ export function StudioElementRenderer({
 
   if (element.type === "toc") {
     const entries: { title: string; page: string }[] = element.meta?.entries || [];
-    const cols = entries.length > 14 ? "grid-cols-3" : "grid-cols-2";
+    const cols = entries.length <= 18 ? "grid-cols-1" : "grid-cols-2";
+    const points = entries.length <= 18 ? 14 : 10.5;
     return (
-      <div className={`grid h-full w-full content-start gap-x-5 gap-y-2 overflow-hidden ${cols}`}>
+      <div className={`grid h-full w-full content-start overflow-hidden ${cols}`} style={{ columnGap: 22 * scale, rowGap: 8 * scale }}>
         {entries.length === 0 ? (
           <div className="col-span-2 text-xs opacity-60">
             Table of contents updates automatically as you add pages.
@@ -112,17 +113,17 @@ export function StudioElementRenderer({
           entries.map((item, idx) => (
             <div
               key={`${item.title}-${idx}`}
-              className="flex items-baseline justify-between gap-2 border-b border-white/15 pb-1"
+              className="flex items-baseline justify-between border-b border-white/15" style={{ gap: 8 * scale, paddingBottom: 6 * scale, lineHeight: 1.4 }}
             >
               <span
-                className="truncate"
-                style={{ fontSize: `${Math.max(5, 10 * scale)}pt`, color: theme.text_color }}
+                className="break-words"
+                style={{ fontSize: `${points * scale}pt`, color: theme.text_color }}
               >
                 {item.title}
               </span>
-              <strong
+              <strong className="whitespace-nowrap"
                 style={{
-                  fontSize: `${Math.max(5, 10.5 * scale)}pt`,
+                  fontSize: `${points * scale}pt`,
                   color: theme.primary_color,
                 }}
               >
@@ -146,7 +147,7 @@ export function StudioElementRenderer({
         </div>
         <div
           className="mt-1 font-bold uppercase tracking-wider text-white"
-          style={{ fontSize: `${Math.max(4, 8.5 * scale)}pt` }}
+          style={{ color: theme.text_color, fontSize: `${Math.max(4, 8.5 * scale)}pt` }}
         >
           {element.content}
         </div>
@@ -171,7 +172,7 @@ export function StudioElementRenderer({
       <div className="flex h-full w-full flex-col">
         <div
           className="mb-1 truncate font-bold uppercase tracking-wider text-white"
-          style={{ fontSize: `${Math.max(4, 8.5 * scale)}pt` }}
+          style={{ color: theme.text_color, fontSize: `${Math.max(4, 8.5 * scale)}pt` }}
         >
           {element.content}
         </div>
@@ -181,10 +182,10 @@ export function StudioElementRenderer({
               <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
               <XAxis
                 dataKey={element.meta?.x_key || "label"}
-                stroke="#cbd5e1"
+                stroke={theme.muted_text_color}
                 tick={{ fontSize: thumbnail ? 5 : 9 }}
               />
-              <YAxis stroke="#cbd5e1" tick={{ fontSize: thumbnail ? 5 : 9 }} allowDecimals={false} />
+              <YAxis stroke={theme.muted_text_color} tick={{ fontSize: thumbnail ? 5 : 9 }} allowDecimals={false} />
               {!thumbnail && <Tooltip />}
               {!thumbnail && series.length > 1 && <Legend wrapperStyle={{ fontSize: 9 }} />}
               {series.map((s, i) => (
@@ -210,7 +211,7 @@ export function StudioElementRenderer({
       <div className="flex h-full w-full flex-col">
         <div
           className="mb-1 truncate font-bold uppercase tracking-wider text-white"
-          style={{ fontSize: `${Math.max(4, 8.5 * scale)}pt` }}
+          style={{ color: theme.text_color, fontSize: `${Math.max(4, 8.5 * scale)}pt` }}
         >
           {element.content}
         </div>
@@ -375,7 +376,7 @@ export function StudioElementRenderer({
             {achievements.slice(0, 2).map((a, i) => (
               <div
                 key={i}
-                className="truncate"
+                className="break-words"
                 style={{ fontSize: `${Math.max(3.5, 7.5 * scale)}pt`, color: theme.primary_color }}
               >
                 <strong>★</strong> {a.title}

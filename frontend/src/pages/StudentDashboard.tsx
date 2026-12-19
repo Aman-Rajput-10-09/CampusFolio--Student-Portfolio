@@ -1,532 +1,345 @@
-import { Award, Camera, Check, FolderGit2, ImagePlus, Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { ArrowUpRight, Award, Briefcase, Camera, Check, Code2, GraduationCap, ImagePlus, Pencil, Plus, Share2, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Avatar } from "../components/Avatar";
 import { Layout } from "../components/Layout";
-import { apiRequest, getStoredToken } from "../lib/api";
-import type { StudentPortfolio } from "../types";
+import { ApiError, apiRequest, getStoredToken } from "../lib/api";
+import type { Achievement, Project, StudentPortfolio } from "../types";
 
-export function StudentDashboard() {
-  const [portfolio, setPortfolio] = useState<StudentPortfolio | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
+type Editor = "profile" | "project" | "achievement" | "internship";
+const titles = { profile: "Edit profile", project: "Add project", achievement: "Add achievement", internship: "Add internship" };
+const splitList = (value: string) => value.split(",").map(item => item.trim()).filter(Boolean);
+const message = (error: unknown) => error instanceof ApiError ? error.message : "Could not save changes. Check your connection and try again.";
 
-  // Editable profile fields
-  const [department, setDepartment] = useState("");
-  const [yearOfStudy, setYearOfStudy] = useState(1);
-  const [cgpa, setCgpa] = useState("");
-  const [headline, setHeadline] = useState("");
-  const [bio, setBio] = useState("");
-  const [skillsText, setSkillsText] = useState("");
-  const [githubUrl, setGithubUrl] = useState("");
-  const [linkedinUrl, setLinkedinUrl] = useState("");
-  const [resumeSummary, setResumeSummary] = useState("");
+async function upload(path: string, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  const token = getStoredToken();
+  const response = await fetch((import.meta.env.VITE_API_URL || "/api/v1") + "/students/me/" + path, {
+    method: "POST", headers: token ? { Authorization: "Bearer " + token } : {}, body: form,
+  });
+  if (!response.ok) throw new Error("Upload failed");
+  return response.json();
+}
 
-  // New project form
-  const [projTitle, setProjTitle] = useState("");
-  const [projDesc, setProjDesc] = useState("");
-  const [projStack, setProjStack] = useState("");
-  const [projRepo, setProjRepo] = useState("");
+function External({ url, children }: { url?: string | null; children: string }) {
+  return url && /^https?:\/\//i.test(url) ? <a href={url} target="_blank" rel="noopener noreferrer"
+    className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">
+    {children} <ArrowUpRight size={15}/>
+  </a> : null;
+}
 
-  // New achievement form
-  const [achTitle, setAchTitle] = useState("");
-  const [achCategory, setAchCategory] = useState("hackathon");
-  const [achIssuer, setAchIssuer] = useState("");
-  const [achDesc, setAchDesc] = useState("");
-  const [achDate, setAchDate] = useState("");
+function Tags({ values }: { values: string[] }) {
+  return <ul className="flex flex-wrap gap-2">{values.map((value, i) =>
+    <li className="max-w-full rounded-lg bg-brand-50 px-2.5 py-1.5 text-xs font-medium text-brand-700" key={i}>{value}</li>)}</ul>;
+}
 
-  const loadPortfolio = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await apiRequest<StudentPortfolio>("/students/me/portfolio");
-      setPortfolio(data);
-      setDepartment(data.department);
-      setYearOfStudy(data.year_of_study);
-      setCgpa(data.cgpa != null ? String(data.cgpa) : "");
-      setHeadline(data.headline);
-      setBio(data.bio);
-      setSkillsText(data.skills.join(", "));
-      setGithubUrl(data.github_url || "");
-      setLinkedinUrl(data.linkedin_url || "");
-      setResumeSummary(data.resume_summary);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadPortfolio();
-  }, [loadPortfolio]);
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setSavedNotice(false);
-    try {
-      const updated = await apiRequest<StudentPortfolio>("/students/me/portfolio", {
-        method: "PUT",
-        body: JSON.stringify({
-          department,
-          year_of_study: Number(yearOfStudy),
-          cgpa: cgpa.trim() ? Number(cgpa) : null,
-          headline,
-          bio,
-          skills: skillsText
-            .split(",")
-            .map((s) => s.trim())
-            .filter(Boolean),
-          github_url: githubUrl || null,
-          linkedin_url: linkedinUrl || null,
-          resume_summary: resumeSummary,
-        }),
-      });
-      setPortfolio(updated);
-      setSavedNotice(true);
-      setTimeout(() => setSavedNotice(false), 3000);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleAddProject = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await apiRequest("/students/me/projects", {
-      method: "POST",
-      body: JSON.stringify({
-        title: projTitle,
-        description: projDesc,
-        tech_stack: projStack
-          .split(",")
-          .map((t) => t.trim())
-          .filter(Boolean),
-        repo_url: projRepo || null,
-      }),
-    });
-    setProjTitle("");
-    setProjDesc("");
-    setProjStack("");
-    setProjRepo("");
-    await loadPortfolio();
-  };
-
-  const handleDeleteProject = async (id: string) => {
-    await apiRequest(`/students/me/projects/${id}`, { method: "DELETE" });
-    await loadPortfolio();
-  };
-
-  const handleAddAchievement = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await apiRequest("/students/me/achievements", {
-      method: "POST",
-      body: JSON.stringify({
-        title: achTitle,
-        category: achCategory,
-        issuer: achIssuer,
-        description: achDesc,
-        achieved_on: achDate || null,
-      }),
-    });
-    setAchTitle("");
-    setAchIssuer("");
-    setAchDesc("");
-    setAchDate("");
-    await loadPortfolio();
-  };
-
-  const handleDeleteAchievement = async (id: string) => {
-    await apiRequest(`/students/me/achievements/${id}`, { method: "DELETE" });
-    await loadPortfolio();
-  };
-
-  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const form = new FormData();
-    form.append("file", file);
-    const token = getStoredToken();
-    const res = await fetch("/api/v1/students/me/avatar", {
-      method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      body: form,
-    });
-    if (res.ok) {
-      await loadPortfolio();
-    }
-    e.target.value = "";
-  };
-
-  const handleAchievementImageUpload = async (
-    achievementId: string,
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const form = new FormData();
-    form.append("file", file);
-    const token = getStoredToken();
-    const res = await fetch(`/api/v1/students/me/achievements/${achievementId}/image`, {
-      method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-      body: form,
-    });
-    if (res.ok) {
-      await loadPortfolio();
-    }
-    e.target.value = "";
-  };
-
-  return (
-    <Layout>
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">My Portfolio</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Keep your profile, projects, and achievements up to date. Every save automatically
-            indexes your portfolio for faculty discovery and RAG search.
-          </p>
-        </div>
-        {portfolio && (
-          <div className="flex items-center gap-3">
-            {portfolio.avatar_url ? (
-              <img
-                src={portfolio.avatar_url}
-                alt={portfolio.full_name}
-                className="h-12 w-12 rounded-full border-2 border-brand-500 object-cover shadow-sm"
-              />
-            ) : (
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white">
-                {portfolio.full_name.slice(0, 2).toUpperCase()}
-              </div>
-            )}
-            <label className="btn-secondary cursor-pointer !py-1.5 text-xs">
-              <Camera className="h-3.5 w-3.5" />
-              Photo
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                onChange={handleAvatarUpload}
-                className="hidden"
-              />
-            </label>
-            <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-              Roll No: {portfolio.roll_number}
-            </span>
-          </div>
-        )}
+function ProfileFields({ profile, onPhoto }: { profile: StudentPortfolio; onPhoto: (file: File) => void }) {
+  const [preview, setPreview] = useState("");
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  return <>
+    <div className="flex items-center gap-4 rounded-xl bg-brand-50 p-4">
+      <Avatar name={profile.full_name} src={preview || profile.avatar_url} size={72} />
+      <div>
+        <label className="inline-flex cursor-pointer items-center gap-2 text-brand-700 focus-within:underline">
+          <Camera size={17} />Choose photo
+          <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={e => {
+            const file = e.target.files?.[0];
+            if (file) { onPhoto(file); setPreview(URL.createObjectURL(file)); }
+          }} />
+        </label>
+        <p className="mt-1 text-xs leading-relaxed text-slate-600">Your photo appears beside your posts after you save.</p>
       </div>
+    </div>
+    <label className="block">Headline<input name="headline" defaultValue={profile.headline} className="input-field" maxLength={200} placeholder="Robotics student and open-source contributor" /></label>
+    <label className="block">Bio<textarea name="bio" defaultValue={profile.bio} rows={3} className="input-field" maxLength={3000} placeholder="What interests you? What are you building?" /></label>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label>Department<input required minLength={2} maxLength={120} name="department" className="input-field" defaultValue={profile.department} /></label>
+      <label>Programme<select name="programme" className="input-field" defaultValue={profile.programme || ""}>
+        <option value="">Unspecified</option>
+        {["B.E.", "B.Tech", "M.E.", "M.Tech", "PhD", "Other"].map(p => <option key={p}>{p}</option>)}
+      </select></label>
+      <label>Year of study<select name="year" defaultValue={profile.year_of_study} className="input-field">
+        {[1,2,3,4,5,6].map(n => <option value={n} key={n}>Year {n}</option>)}
+      </select></label>
+      <label>CGPA out of 10<input name="cgpa" type="number" step="0.01" min="0" max="10" className="input-field" defaultValue={profile.cgpa ?? ""} /></label>
+    </div>
+    <label className="block">Skills, separated by commas<input name="skills" className="input-field" defaultValue={profile.skills.join(", ")} placeholder="Python, React, PostgreSQL" /></label>
+    <label className="block">Experience and research<textarea name="summary" rows={3} maxLength={4000} className="input-field" defaultValue={profile.resume_summary} /></label>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label>GitHub URL<input name="github" defaultValue={profile.github_url || ""} className="input-field" placeholder="https://github.com/…" /></label>
+      <label>LinkedIn URL<input name="linkedin" defaultValue={profile.linkedin_url || ""} className="input-field" placeholder="https://linkedin.com/in/…" /></label>
+    </div>
+  </>;
+}
 
-      {loading ? (
-        <div className="card p-10 text-center text-sm text-slate-500">Loading portfolio...</div>
-      ) : (
-        <div className="grid gap-8 lg:grid-cols-3">
-          {/* Profile Editor */}
-          <form onSubmit={handleSaveProfile} className="card space-y-4 p-6 lg:col-span-2">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-slate-900">Profile Details</h2>
-              {savedNotice && (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
-                  <Check className="h-3.5 w-3.5" /> Saved & indexed
-                </span>
-              )}
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Department</label>
-                <input
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  className="input-field"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Year</label>
-                <select
-                  value={yearOfStudy}
-                  onChange={(e) => setYearOfStudy(Number(e.target.value))}
-                  className="input-field"
-                >
-                  {[1, 2, 3, 4, 5, 6].map((y) => (
-                    <option key={y} value={y}>
-                      Year {y}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  CGPA (0 - 10)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="10"
-                  value={cgpa}
-                  onChange={(e) => setCgpa(e.target.value)}
-                  placeholder="9.10"
-                  className="input-field"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Headline</label>
-              <input
-                value={headline}
-                onChange={(e) => setHeadline(e.target.value)}
-                placeholder="Full-Stack & Machine Learning Engineer"
-                className="input-field"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                Skills (comma-separated)
-              </label>
-              <input
-                value={skillsText}
-                onChange={(e) => setSkillsText(e.target.value)}
-                placeholder="Python, FastAPI, React, PostgreSQL, PyTorch"
-                className="input-field"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Bio</label>
-              <textarea
-                rows={3}
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                placeholder="Tell faculty about your interests and strengths..."
-                className="input-field"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">
-                Resume / Research Summary
-              </label>
-              <textarea
-                rows={2}
-                value={resumeSummary}
-                onChange={(e) => setResumeSummary(e.target.value)}
-                placeholder="Internships, publications, core coursework..."
-                className="input-field"
-              />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">GitHub URL</label>
-                <input
-                  value={githubUrl}
-                  onChange={(e) => setGithubUrl(e.target.value)}
-                  placeholder="https://github.com/username"
-                  className="input-field"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">
-                  LinkedIn URL
-                </label>
-                <input
-                  value={linkedinUrl}
-                  onChange={(e) => setLinkedinUrl(e.target.value)}
-                  placeholder="https://linkedin.com/in/username"
-                  className="input-field"
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2">
-              <button type="submit" disabled={saving} className="btn-primary">
-                {saving ? "Saving..." : "Save Portfolio"}
-              </button>
-            </div>
-          </form>
-
-          {/* Add forms column */}
-          <div className="space-y-6">
-            <form onSubmit={handleAddProject} className="card space-y-3 p-5">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <FolderGit2 className="h-4 w-4 text-brand-600" />
-                Add Project
-              </h3>
-              <input
-                required
-                value={projTitle}
-                onChange={(e) => setProjTitle(e.target.value)}
-                placeholder="Project title"
-                className="input-field"
-              />
-              <textarea
-                rows={2}
-                value={projDesc}
-                onChange={(e) => setProjDesc(e.target.value)}
-                placeholder="What did you build and achieve?"
-                className="input-field"
-              />
-              <input
-                value={projStack}
-                onChange={(e) => setProjStack(e.target.value)}
-                placeholder="Tech stack (comma-separated)"
-                className="input-field"
-              />
-              <input
-                value={projRepo}
-                onChange={(e) => setProjRepo(e.target.value)}
-                placeholder="Repo URL (optional)"
-                className="input-field"
-              />
-              <button type="submit" className="btn-primary w-full">
-                <Plus className="h-4 w-4" />
-                Add Project
-              </button>
-            </form>
-
-            <form onSubmit={handleAddAchievement} className="card space-y-3 p-5">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <Award className="h-4 w-4 text-amber-600" />
-                Add Achievement
-              </h3>
-              <input
-                required
-                value={achTitle}
-                onChange={(e) => setAchTitle(e.target.value)}
-                placeholder="Achievement title"
-                className="input-field"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={achCategory}
-                  onChange={(e) => setAchCategory(e.target.value)}
-                  className="input-field"
-                >
+function EntryFields({ mode }: { mode: Exclude<Editor, "profile"> }) {
+  const [category, setCategory] = useState(mode === "internship" ? "internship" : "award");
+  const project = mode === "project";
+  return <>
+    <label className="block">{project ? "Project name" : category === "internship" ? "Internship role" : "Achievement"} (required)
+      <input required minLength={2} maxLength={200} name="title" className="input-field" />
+    </label>
+    {project ? <>
+      <label className="block">Tools and languages<input name="stack" className="input-field" placeholder="Python, React, PostgreSQL" /></label>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label>Source code link<input type="url" name="repo" className="input-field" placeholder="https://github.com/…" /></label>
+        <label>Working demo link<input type="url" name="live" className="input-field" placeholder="https://…" /></label>
+      </div>
+      <p className="text-xs text-slate-600">Include a public code or demo link for newsletter consideration.</p>
+    </> : <>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label>Category<select className="input-field" name="category" value={category} onChange={e => setCategory(e.target.value)}>
+                  <option value="startup">Startup / incubation</option>
+                  <option value="masters">Master’s thesis or milestone</option>
+                  <option value="doctoral">Doctoral milestone</option>
+                  <option value="club">Club or society activity</option>
+                  <option value="workshop">Workshop or seminar</option>
+                  <option value="fellowship">Scholarship or fellowship</option>
+                  <option value="open_source">Open source / GSoC</option>
+                  <option value="patent">Patent</option>
+                  <option value="research">Research</option>
+                  <option value="outreach">Community outreach</option>
+                  <option value="sports">Sports</option>
+                  <option value="arts">Arts and culture</option>
+                  <option value="internship">Internship</option>
                   <option value="hackathon">Hackathon</option>
                   <option value="certification">Certification</option>
                   <option value="publication">Publication</option>
                   <option value="award">Award</option>
-                </select>
-                <input
-                  value={achDate}
-                  onChange={(e) => setAchDate(e.target.value)}
-                  placeholder="2026-08"
-                  className="input-field"
-                />
-              </div>
-              <input
-                value={achIssuer}
-                onChange={(e) => setAchIssuer(e.target.value)}
-                placeholder="Issuer / Organization"
-                className="input-field"
-              />
-              <textarea
-                rows={2}
-                value={achDesc}
-                onChange={(e) => setAchDesc(e.target.value)}
-                placeholder="Brief details"
-                className="input-field"
-              />
-              <button type="submit" className="btn-secondary w-full">
-                <Plus className="h-4 w-4" />
-                Add Achievement
-              </button>
-            </form>
-          </div>
+        </select></label>
+        <label>Month<input type="month" name="month" className="input-field" /></label>
+      </div>
+      <label className="block">{category === "internship" ? "Employer" : "Organisation or mentor"}
+        <input name="issuer" maxLength={150} className="input-field" /></label>
+    </>}
+    <label className="block">Your role and results<textarea rows={4} name="description" className="input-field" maxLength={project ? 3000 : 2000}
+      placeholder="What did you do and what changed as a result?" /></label>
+    <p className="rounded-xl bg-brand-50 p-3 text-sm leading-relaxed text-brand-900">Save to your portfolio or share with everyone signed in on campus. {project ? "Shared posts include your links." : "Certificate images stay off the feed."}</p>
+  </>;
+}
 
-          {/* Projects & Achievements list */}
-          <div className="card p-6 lg:col-span-3">
-            <h2 className="mb-4 text-lg font-semibold text-slate-900">
-              Projects ({portfolio?.projects.length ?? 0})
-            </h2>
-            {portfolio && portfolio.projects.length === 0 ? (
-              <p className="text-sm text-slate-500">No projects added yet.</p>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2">
-                {portfolio?.projects.map((p) => (
-                  <div
-                    key={p.id}
-                    className="rounded-lg border border-slate-200 bg-slate-50/50 p-4"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="font-semibold text-slate-900">{p.title}</div>
-                      <button
-                        onClick={() => handleDeleteProject(p.id)}
-                        aria-label={`Delete ${p.title}`}
-                        className="text-slate-400 hover:text-rose-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                    <p className="mt-1 text-sm text-slate-600">{p.description}</p>
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {p.tech_stack.map((t) => (
-                        <span
-                          key={t}
-                          className="rounded bg-white px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200"
-                        >
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+function EditorDialog({ mode, profile, close, saved }: {
+  mode: Editor; profile: StudentPortfolio; close: () => void;
+  saved: (notice: string, updated?: StudentPortfolio) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [photo, setPhoto] = useState<File>();
+  useEffect(() => {
+    const el = dialog.current!;
+    if (!el.showModal) el.open = true;
+    else if (!el.open) el.showModal();
+    return () => el.close?.();
+  }, []);
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (busy) return;
+    const fields = new FormData(e.currentTarget);
+    const read = (name: string) => String(fields.get(name) ?? "").trim();
+    const shared = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "share";
+    setError("");
+    setBusy(true);
+    try {
+      if (mode === "profile") {
+        const updated = await apiRequest<StudentPortfolio>("/students/me/portfolio", {
+          method: "PUT", body: JSON.stringify({
+            programme: read("programme") || null, department: read("department"),
+            year_of_study: Number(read("year")), cgpa: read("cgpa") ? Number(read("cgpa")) : null,
+            headline: read("headline"), bio: read("bio"), skills: splitList(read("skills")),
+            github_url: read("github") || null, linkedin_url: read("linkedin") || null,
+            resume_summary: read("summary"),
+          }),
+        });
+        if (photo) {
+          try { saved("Profile and photo saved.", await upload("avatar", photo)); }
+          catch { saved("Profile saved. Photo upload failed. Edit your profile to retry with a PNG, JPEG or WebP.", updated); }
+        } else saved("Profile saved.", updated);
+      } else {
+        const project = mode === "project";
+        const details = project ? {
+          tech_stack: splitList(read("stack")), repo_url: read("repo") || null, live_url: read("live") || null,
+        } : { category: read("category"), issuer: read("issuer"), achieved_on: read("month") || null };
+        await apiRequest("/students/me/" + (project ? "projects" : "achievements"), {
+          method: "POST", body: JSON.stringify({ title: read("title"), description: read("description"), share_on_feed: shared, ...details }),
+        });
+        const name = project ? "Project" : read("category") === "internship" ? "Internship" : "Achievement";
+        saved(name + (shared ? " saved and shared on Campus Feed." : " added to your portfolio."));
+      }
+    } catch (err) { setError(message(err)); setBusy(false); }
+  };
+  return <dialog ref={dialog} aria-labelledby="editor-title" className="portfolio-dialog"
+    onCancel={e => { e.preventDefault(); if (!busy) close(); }}>
+    <form onSubmit={submit} className="flex max-h-[92dvh] flex-col">
+      <header className="flex items-center justify-between border-b px-6 py-4">
+        <h2 className="text-xl font-bold" id="editor-title">{titles[mode]}</h2>
+        <button type="button" disabled={busy} onClick={close} aria-label="Close" className="p-1"><X size={20}/></button>
+      </header>
+      <fieldset disabled={busy} className="min-h-0 min-w-0 space-y-4 overflow-y-auto p-6">
+        {mode === "profile" ? <ProfileFields profile={profile} onPhoto={setPhoto} /> : <EntryFields mode={mode} />}
+      </fieldset>
+      {error && <p role="alert" className="px-6 pb-3 text-sm text-rose-700">{error}</p>}
+      <footer className="flex flex-wrap items-center justify-end gap-2 border-t p-4">
+        <button type="button" disabled={busy} className="mr-auto px-2 text-sm font-medium" onClick={close}>Cancel</button>
+        {busy ? <span role="status">Saving…</span> : mode === "profile" ?
+          <button className="btn-primary"><Check size={16}/>Save changes</button> : <>
+            <button className="btn-secondary" value="save">Save {mode}</button>
+            <button className="btn-primary" value="share"><Share2 size={16}/>Save &amp; share on Campus Feed</button>
+          </>}
+      </footer>
+    </form>
+  </dialog>;
+}
 
-            <h2 className="mb-4 mt-8 text-lg font-semibold text-slate-900">
-              Achievements ({portfolio?.achievements.length ?? 0})
-            </h2>
-            {portfolio && portfolio.achievements.length === 0 ? (
-              <p className="text-sm text-slate-500">No achievements added yet.</p>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2">
-                {portfolio?.achievements.map((a) => (
-                  <div
-                    key={a.id}
-                    className="rounded-lg border border-slate-200 bg-amber-50/30 p-4"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="font-semibold text-slate-900">{a.title}</div>
-                        <div className="text-xs text-slate-500">
-                          {a.category} {a.issuer ? `• ${a.issuer}` : ""}{" "}
-                          {a.achieved_on ? `• ${a.achieved_on}` : ""}
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => handleDeleteAchievement(a.id)}
-                        aria-label={`Delete ${a.title}`}
-                        className="text-slate-400 hover:text-rose-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                    <p className="mt-1.5 text-sm text-slate-600">{a.description}</p>
-                    {a.image_url && (
-                      <img
-                        src={a.image_url}
-                        alt={a.title}
-                        className="mt-3 h-36 w-full rounded-lg border border-amber-200 object-cover"
-                      />
-                    )}
-                    <label className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">
-                      <ImagePlus className="h-3.5 w-3.5" />
-                      {a.image_url ? "Replace Certificate Image" : "Upload Certificate Image"}
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        onChange={(e) => handleAchievementImageUpload(a.id, e)}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                ))}
-              </div>
-            )}
+function Entry({ item, refresh }: { item: Project | Achievement; refresh: () => Promise<void> }) {
+  const [managing, setManaging] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const project = "tech_stack" in item;
+  const Icon = project ? Code2 : item.category === "internship" ? Briefcase : Award;
+  const path = (project ? "projects/" : "achievements/") + item.id;
+  const act = async (task: () => Promise<unknown>) => {
+    setBusy(true);
+    setError("");
+    try { await task(); await refresh(); setManaging(false); }
+    catch (err) { setError(message(err)); }
+    finally { setBusy(false); }
+  };
+  return <article className="space-y-3 break-words py-5 text-sm">
+    <header className="flex items-start gap-3">
+      <span className="rounded-xl bg-brand-50 p-2.5 text-brand-700"><Icon size={19}/></span>
+      <div className="min-w-0 flex-1">
+        <h3 className="font-semibold">{item.title}</h3>
+        <p className="mt-1 text-xs text-slate-500">{!project && <span className="capitalize">{[item.category.replace(/_/g, " "), item.issuer, item.achieved_on].filter(Boolean).join(" · ")} · </span>}
+          {item.shared_at ? "Shared on Campus Feed" : "Portfolio only"}</p>
+      </div>
+      <button className="text-xs font-semibold text-brand-700" aria-expanded={managing} onClick={() => setManaging(!managing)}>{managing ? "Done" : "Manage"}</button>
+    </header>
+    {item.description && <p className="whitespace-pre-wrap leading-relaxed text-slate-600">{item.description}</p>}
+    {project ? <>
+      <Tags values={item.tech_stack}/>
+      <div className="flex flex-wrap gap-4 empty:hidden">
+        <External url={item.live_url}>Live demo</External><External url={item.repo_url}>Source code</External>
+      </div>
+    </> : item.image_url && <img src={item.image_url} alt={item.title} className="max-h-52 rounded-lg object-contain"/>}
+    {managing && <fieldset disabled={busy} className="flex flex-wrap items-center gap-4 rounded-xl bg-slate-50 p-4 text-xs font-semibold">
+      <button className="text-brand-700" onClick={() => act(() => apiRequest("/campus/sharing/" + path, {
+        method: "PUT", body: JSON.stringify({ share_on_feed: !item.shared_at }),
+      }))}>{item.shared_at ? "Remove from Campus Feed" : "Share on Campus Feed"}</button>
+      {!project && <label className="inline-flex cursor-pointer items-center gap-1 text-brand-700 focus-within:underline">
+        <ImagePlus size={16}/>{item.image_url ? "Replace certificate" : "Upload certificate"}
+        <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={e => {
+          const file = e.target.files?.[0];
+          if (file) void act(() => upload(path + "/image", file));
+        }}/>
+      </label>}
+      <button className="ml-auto flex items-center gap-1 text-rose-700" onClick={() => {
+        if (window.confirm("Delete “" + item.title + "” from your portfolio and Campus Feed?")) {
+          void act(() => apiRequest("/students/me/" + path, { method: "DELETE" }));
+        }
+      }}><Trash2 size={14}/>Delete</button>
+      <p className="w-full font-normal text-slate-600">{item.shared_at ? "Removing the post keeps your portfolio entry." : "Shared entries are visible to everyone signed in on campus."}</p>
+    </fieldset>}
+    {error && <p role="alert" className="text-rose-700">{error}</p>}
+  </article>;
+}
+
+export function StudentDashboard() {
+  const [profile, setProfile] = useState<StudentPortfolio>();
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [editor, setEditor] = useState<Editor>();
+  const navigate = useNavigate();
+  const { hash, state } = useLocation();
+  const refresh = useCallback(async () => {
+    setError("");
+    try { setProfile(await apiRequest<StudentPortfolio>("/students/me/portfolio")); }
+    catch { setError("Could not load your latest portfolio."); }
+  }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (hash === "#share" || hash === "#project") setEditor("project");
+    if (hash === "#achievement") setEditor("achievement");
+    if (hash === "#internship") setEditor("internship");
+  }, [hash]);
+  const close = (cancelled = false) => {
+    setEditor(undefined);
+    if (cancelled && hash && state?.fromFeed) { navigate(-1); return; }
+    if (hash) navigate("/student", { replace: true });
+  };
+  const p = profile;
+  return <Layout>
+    <div className="mx-auto max-w-5xl space-y-5">
+      {error && <p role="alert" className="text-rose-700">{error} <button className="underline" onClick={refresh}>Retry</button></p>}
+      {notice && <p role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-100 bg-brand-50 p-4 text-sm text-brand-900">
+        {notice} {notice.includes("Campus Feed") && <Link className="underline" to="/campus">View feed</Link>}
+        <button aria-label="Dismiss" className="ml-auto" onClick={() => setNotice("")}><X size={16}/></button>
+      </p>}
+      {!p && !error && <p role="status">Loading portfolio…</p>}
+      {p && <>
+        <section className="card overflow-hidden">
+          <div className="campus-cover h-32 sm:h-44" />
+          <div className="px-5 pb-6 sm:px-8">
+            <div className="flex items-end justify-between gap-3">
+              <div className="-mt-14 rounded-full bg-white p-1.5"><Avatar name={p.full_name} src={p.avatar_url} size={110} /></div>
+              <button className="btn-secondary" onClick={() => setEditor("profile")}><Pencil size={15}/>Edit profile</button>
+            </div>
+            <h1 className="mt-3 break-words text-3xl font-extrabold">{p.full_name}</h1>
+            {p.headline && <p className="mt-1 break-words text-base text-slate-700">{p.headline}</p>}
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600">
+              <span className="flex items-center gap-2"><GraduationCap size={18}/>{[p.programme, p.department, "Year " + p.year_of_study].filter(Boolean).join(" · ")}</span>
+              <External url={p.github_url}>GitHub</External><External url={p.linkedin_url}>LinkedIn</External>
+              <External url={p.portfolio_url}>Website</External>
+            </div>
           </div>
+        </section>
+        <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="min-w-0 space-y-5">
+            <section className="card space-y-3 break-words p-6">
+              <h2 className="text-xl font-bold">About</h2>
+              <p className="whitespace-pre-wrap text-sm leading-7 text-slate-600">{p.bio || "Choose Edit profile to introduce yourself, your interests and what you’re working on."}</p>
+              {p.resume_summary && <><h3 className="pt-2 font-semibold">Experience and research</h3>
+                <p className="whitespace-pre-wrap text-sm leading-7 text-slate-600">{p.resume_summary}</p></>}
+            </section>
+            {(["project", "achievement"] as const).map(kind => {
+              const projects = kind === "project";
+              const items: (Project | Achievement)[] = projects ? p.projects : p.achievements;
+              return <section key={kind} className="card px-5 pt-5 sm:px-6">
+                <header className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xl font-bold">{projects ? "Projects" : "Achievements"} <span className="text-base font-medium text-slate-500">{items.length}</span></h2>
+                  <button className="flex items-center gap-1 py-2 text-sm font-semibold text-brand-700" onClick={() => setEditor(kind)}><Plus size={17}/>{titles[kind]}</button>
+                </header>
+                {!items.length && <p className="pb-6 pt-3 text-sm leading-relaxed text-slate-600">{projects ?
+                  "Show what you built. Include a live demo or code link so people can explore it." :
+                  "Add an internship, paper, club activity, award or other milestone."}</p>}
+                <div className="divide-y">{items.map(item => <Entry key={item.id} item={item} refresh={refresh}/>)}</div>
+              </section>;
+            })}
+          </div>
+          <aside className="min-w-0 space-y-5">
+            <section className="card space-y-4 p-6">
+              <h2 className="text-lg font-bold">Skills</h2>
+              {p.skills.length ? <Tags values={p.skills}/> : <p className="text-sm text-slate-600">Add skills in Edit profile to help faculty find your work.</p>}
+            </section>
+            <section className="card space-y-4 p-6">
+              <h2 className="text-lg font-bold">Student details</h2>
+              <dl className="space-y-4 break-words text-sm">
+                {[["Roll number", p.roll_number], ["Email", p.email], ["CGPA", p.cgpa == null ? "Not added" : p.cgpa.toFixed(2) + " / 10"]].map(([title, value]) =>
+                  <div key={title}><dt className="text-xs text-slate-500">{title}</dt><dd className="mt-1 font-medium">{value}</dd></div>)}
+              </dl>
+              <p className="border-t pt-3 text-xs leading-relaxed text-slate-500">These details stay off Campus Feed.</p>
+            </section>
+          </aside>
         </div>
-      )}
-    </Layout>
-  );
+        {editor && <EditorDialog mode={editor} profile={p} close={() => close(true)} saved={(text, updated) => {
+          if (updated) setProfile(updated);
+          else void refresh();
+          close();
+          setNotice(text);
+          document.documentElement.scrollTop = 0;
+        }} />}
+      </>}
+    </div>
+  </Layout>;
 }

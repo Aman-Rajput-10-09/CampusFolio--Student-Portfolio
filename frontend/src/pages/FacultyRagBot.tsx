@@ -16,11 +16,13 @@ export function FacultyRagBot() {
   const [department, setDepartment] = useState("");
   const [minCgpa, setMinCgpa] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [history, setHistory] = useState<RagQueryResponse[]>([]);
 
   const runQuery = async (promptText: string) => {
     const trimmed = promptText.trim();
-    if (!trimmed) return;
+    if (!trimmed || loading) return;
+    setError("");
     setLoading(true);
     try {
       const res = await apiRequest<RagQueryResponse>("/faculty/rag/query", {
@@ -34,6 +36,8 @@ export function FacultyRagBot() {
       });
       setHistory((prev) => [res, ...prev]);
       setQuery("");
+    } catch {
+      setError("Search failed. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -48,34 +52,33 @@ export function FacultyRagBot() {
     <Layout>
       <div className="mb-6">
         <div className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700">
-          <Sparkles className="h-3.5 w-3.5" /> Retrieval-Augmented Generation
+          <Sparkles className="h-3.5 w-3.5" /> Student discovery
         </div>
         <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
           AI Portfolio Assistant
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Ask natural-language questions over verified student profiles, projects, and achievements
-          to get ranked top matches with cited evidence.
+          Describe a skill or project. The match percentage shows how closely a portfolio fits your search. Read the excerpts to judge the experience.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="card mb-6 space-y-3 p-5">
         <div className="flex flex-col gap-3 sm:flex-row">
           <input
-            value={query}
+            aria-label="Describe the experience you need" value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="e.g. Find top students who built RAG systems with FastAPI and PostgreSQL"
             className="input-field flex-1 !py-2.5"
           />
-          <button type="submit" disabled={loading} className="btn-primary !px-5">
+          <button type="submit" disabled={loading || !query.trim()} className="btn-primary !px-5">
             <Send className="h-4 w-4" />
-            {loading ? "Searching..." : "Ask RAG Bot"}
+            {loading ? "Searching..." : "Search portfolios"}
           </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <input
-            value={department}
+            aria-label="Department" value={department}
             onChange={(e) => setDepartment(e.target.value)}
             placeholder="Optional department filter"
             className="input-field !w-48 !py-1.5 text-xs"
@@ -85,13 +88,13 @@ export function FacultyRagBot() {
             step="0.1"
             min="0"
             max="10"
-            value={minCgpa}
+            aria-label="Minimum CGPA" value={minCgpa}
             onChange={(e) => setMinCgpa(e.target.value)}
             placeholder="Min CGPA"
             className="input-field !w-28 !py-1.5 text-xs"
           />
           <select
-            value={topK}
+            aria-label="Maximum number of results" value={topK}
             onChange={(e) => setTopK(Number(e.target.value))}
             className="input-field !w-28 !py-1.5 text-xs"
           >
@@ -106,7 +109,7 @@ export function FacultyRagBot() {
         <div className="flex flex-wrap gap-2 pt-1">
           {SAMPLE_PROMPTS.map((sample) => (
             <button
-              key={sample}
+              key={sample} disabled={loading}
               type="button"
               onClick={() => runQuery(sample)}
               className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-600 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
@@ -115,6 +118,7 @@ export function FacultyRagBot() {
             </button>
           ))}
         </div>
+        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       </form>
 
       <div className="space-y-6">
@@ -125,8 +129,7 @@ export function FacultyRagBot() {
             </div>
             <h2 className="mt-4 text-base font-semibold text-slate-900">Ready to search</h2>
             <p className="mt-1 max-w-md text-sm text-slate-500">
-              Enter a query or pick one of the suggestions above to retrieve top matching student
-              portfolios using semantic RAG ranking.
+              Leave filters blank to search across departments and grades. Choose an example above to run it immediately.
             </p>
           </div>
         ) : (
@@ -139,6 +142,7 @@ export function FacultyRagBot() {
                 {item.answer}
               </div>
 
+              {!item.results.length && <p>No matches. Try a broader skill or clear the department and grade filters.</p>}
               {item.results.length > 0 && (
                 <div className="grid gap-4 md:grid-cols-2">
                   {item.results.map((r) => (
