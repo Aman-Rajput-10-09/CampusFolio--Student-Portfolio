@@ -1,5 +1,10 @@
 from app.models.media import MediaAsset
-from app.models.newsletter import Newsletter
+from app.models.newsletter import (
+    Newsletter,
+    NewsletterExportJob,
+    NewsletterRevision,
+    NewsletterTemplate,
+)
 from app.models.profile import (
     Achievement,
     FacultyProfile,
@@ -15,6 +20,9 @@ __all__ = [
     "FacultyProfile",
     "MediaAsset",
     "Newsletter",
+    "NewsletterExportJob",
+    "NewsletterRevision",
+    "NewsletterTemplate",
     "Project",
     "StudentDocument",
     "StudentProfile",
