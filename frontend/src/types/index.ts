@@ -176,6 +176,8 @@ export interface NewsletterSnapshot {
   departments: NewsletterDepartmentSection[];
 }
 
+export type NewsletterTheme = "uiet_dark" | "editorial" | "modern" | "classic";
+
 export interface NewsletterSummary {
   id: string;
   title: string;
@@ -183,7 +185,7 @@ export interface NewsletterSummary {
   academic_year: string;
   scope: "college" | "department";
   department?: string | null;
-  theme: "editorial" | "modern" | "classic";
+  theme: NewsletterTheme;
   student_count: number;
   project_count: number;
   achievement_count: number;
@@ -197,7 +199,7 @@ export interface NewsletterDetail {
   academic_year: string;
   scope: "college" | "department";
   department?: string | null;
-  theme: "editorial" | "modern" | "classic";
+  theme: NewsletterTheme;
   editor_note: string;
   selected_student_ids: string[];
   snapshot: NewsletterSnapshot;

@@ -148,8 +148,9 @@ describe("AdminNewsletterPage", () => {
     // Generate newsletter preview
     await user.click(screen.getByRole("button", { name: /generate newsletter/i }));
     await waitFor(() => {
-      expect(screen.getByText(/student of the issue/i)).toBeInTheDocument();
-      expect(screen.getByText(/national ai hackathon winner/i)).toBeInTheDocument();
+      expect(screen.getByText(/contents\./i)).toBeInTheDocument();
+      expect(screen.getAllByText(/student spotlight/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/national ai hackathon winner/i).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByRole("button", { name: /print \/ save pdf/i })).toBeInTheDocument();
     });
   });

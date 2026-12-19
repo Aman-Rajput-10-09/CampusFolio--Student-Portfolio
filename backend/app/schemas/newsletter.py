@@ -33,7 +33,7 @@ class NewsletterCreateRequest(BaseModel):
     academic_year: str = Field(..., min_length=4, max_length=40)
     scope: Literal["college", "department"] = "college"
     department: str | None = Field(default=None, max_length=120)
-    theme: Literal["editorial", "modern", "classic"] = "editorial"
+    theme: Literal["uiet_dark", "editorial", "modern", "classic"] = "uiet_dark"
     editor_note: str = Field(default="", max_length=3000)
     selected_student_ids: list[str] | None = None
 

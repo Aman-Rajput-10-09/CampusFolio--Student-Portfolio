@@ -35,7 +35,7 @@ export function AdminNewsletterPage() {
   const [academicYear, setAcademicYear] = useState("2025-2026");
   const [scope, setScope] = useState<"college" | "department">("college");
   const [department, setDepartment] = useState("");
-  const [theme, setTheme] = useState<"editorial" | "modern" | "classic">("editorial");
+  const [theme, setTheme] = useState<"uiet_dark" | "editorial" | "modern" | "classic">("uiet_dark");
   const [editorNote, setEditorNote] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [useCurated, setUseCurated] = useState(false);
@@ -360,11 +360,16 @@ export function AdminNewsletterPage() {
                 </label>
                 <select
                   value={theme}
-                  onChange={(e) => setTheme(e.target.value as "editorial" | "modern" | "classic")}
+                  onChange={(e) =>
+                    setTheme(
+                      e.target.value as "uiet_dark" | "editorial" | "modern" | "classic"
+                    )
+                  }
                   className="input-field"
                 >
-                  <option value="editorial">Editorial Navy &amp; Ivory</option>
-                  <option value="modern">Modern Charcoal &amp; Indigo</option>
+                  <option value="uiet_dark">UIET Dark (Charcoal &amp; Cyan)</option>
+                  <option value="editorial">Editorial Navy &amp; Gold</option>
+                  <option value="modern">Modern Slate &amp; Indigo</option>
                   <option value="classic">Classic Forest &amp; Gold</option>
                 </select>
               </div>
