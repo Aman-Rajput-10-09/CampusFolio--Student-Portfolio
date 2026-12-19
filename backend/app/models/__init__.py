@@ -1,5 +1,6 @@
 from app.models.notice import Notice
 from app.models.notification import Notification, NotificationRead
+from app.models.placement import PlacementStatistic
 from app.models.media import MediaAsset
 from app.models.newsletter import (
     Newsletter,
@@ -28,6 +29,7 @@ __all__ = [
     "NewsletterExportJob",
     "NewsletterRevision",
     "NewsletterTemplate",
+    "PlacementStatistic",
     "Project",
     "StudentDocument",
     "StudentProfile",
