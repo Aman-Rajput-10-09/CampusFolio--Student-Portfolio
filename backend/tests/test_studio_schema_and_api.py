@@ -297,3 +297,132 @@ async def test_studio_endpoints_require_admin_role(client, db_session):
         headers={"Authorization": f"Bearer {s_tok}"},
     )
     assert res.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_review_and_generate_annual_issue(client, db_session):
+    headers = await _admin_token_and_headers(client, db_session)
+    await _seed_student_and_faculty(client, db_session)
+    url = "/api/v1/admin/studio/coverage"
+    for wrong in ("Technology", "%", " "):
+        assert (await client.get(url, params={"department": wrong}, headers=headers)).status_code == 422
+    reviewed = (await client.get(url, params={"department": "information technology"}, headers=headers)).json()
+    assert reviewed["students"] == reviewed["faculty"] == 1
+    assert reviewed["sections"]["Hackathons & contests"][0]["title"] == "SIH National Winner"
+    payload = {
+        "title": "Annual issue", "mode": "prompt",
+        "contributions": [{"section": "Doctoral milestones", "credit": "Graduate office",
+                           "title": "Thesis defence", "body": "Approved report."}],
+        "excluded": [reviewed["sections"]["Hackathons & contests"][0]["key"]],
+        "reviewed_version": "obsolete",
+    }
+    create = "/api/v1/admin/studio/editions"
+    assert (await client.post(create, json=payload, headers=headers)).status_code == 409
+    payload["reviewed_version"] = reviewed["version"]
+    response = await client.post(create, json=payload, headers=headers)
+    assert response.status_code == 201, response.text
+    pages = response.json()["document"]["pages"]
+    assert "Approved report." in str(pages)
+    assert "SIH National Winner" not in str(pages)
+    assert "Prof. A. Verma" in str(pages)
+    assert "maya@univ.edu" not in str(pages)
+    assert "Placed (67%)" not in str(pages)
+
+
+@pytest.mark.asyncio
+async def test_annual_issue_requires_reviewed_approval_for_projects_and_internships(client, db_session):
+    from app.models.profile import Achievement, Project
+
+    headers = await _admin_token_and_headers(client, db_session)
+    await _seed_student_and_faculty(client, db_session)
+    project = (await db_session.execute(select(Project))).scalar_one()
+    project.live_url = "https://project.pages.dev"
+    internship = Achievement(student_profile_id=project.student_profile_id, title="Research intern",
+                             category="research", issuer="Demo Lab", achieved_on="2026-05",
+                             image_url="/uploads/evidence.png")
+    db_session.add(internship)
+    await db_session.commit()
+    url = "/api/v1/admin/studio/editions"
+    coverage = (await client.get("/api/v1/admin/studio/coverage?department=Information%20Technology",
+                                 headers=headers)).json()
+    payload = dict(title="Review edition", mode="prompt", reviewed_version=coverage["version"],
+                   assignments={f"achievement:{internship.id}": "Awards & distinctions"},
+                   featured=[f"project:{project.id}"])
+    draft = (await client.post(url, json=payload, headers=headers)).json()
+    assert "Research intern" not in str(draft["document"])
+    assert "NeuroRAG Copilot" not in str(draft["document"])
+    for prompt in ("Add projects", "Add internships"):
+        response = await client.post(f'{url}/{draft["id"]}/ai-assist',
+                                     json={"prompt": prompt, "apply": True}, headers=headers)
+        assert response.status_code == 200
+        assert response.json()["operations"] == []
+    payload["approved"] = [f"project:{project.id}", f"achievement:{internship.id}"]
+    approved = (await client.post(url, json=payload, headers=headers)).json()["document"]
+    assert "NeuroRAG Copilot" in str(approved)
+    assert "Research intern" in str(approved)
+    assert "evidence.png" not in str(approved)
+    project.live_url = "https://different.pages.dev"
+    await db_session.commit()
+    assert (await client.post(url, json=payload, headers=headers)).status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_contribution_lifecycle_and_issue_scope(client, db_session):
+    admin = await _admin_token_and_headers(client, db_session)
+    await _seed_student_and_faculty(client, db_session)
+
+    async def login(email):
+        response = await client.post("/api/v1/auth/login", json={"email": email, "password": "Password123!"})
+        return {"Authorization": "Bearer " + response.json()["access_token"]}
+
+    author = await login("maya@univ.edu")
+    faculty = await login("hod@univ.edu")
+    base = "/api/v1/submissions"
+    story = dict(section="Clubs & societies", title="Rover night", academic_year="2026–27",
+                 credit="Robotics Society", body="Students tested the new rover.",
+                 details={"Participants": "36"}, evidence="https://events.univ.edu/rover")
+    draft = (await client.post(base, headers=author, json=story)).json()
+    url = base + "/" + draft["id"]
+    assert draft["status"] == "draft"
+    for headers in [admin, faculty]:
+        assert (await client.get(base, headers=headers)).json()["entries"] == []
+    assert (await client.put(url, headers=faculty, json=story)).status_code == 404
+    assert (await client.post(base, headers=author, json={**story, "section": "Internships"})).status_code == 422
+    assert (await client.post(base, headers=author, json={**story, "status": "approved"})).status_code == 422
+
+    async def submit(version):
+        return (await client.put(url, headers=author,
+                                 json={**story, "version": version, "status": "submitted"})).json()
+
+    sent = await submit(draft["version"])
+    decision = dict(status="returned", version=sent["version"], feedback="Add the event date.")
+    assert (await client.patch(url + "/review", headers=author, json=decision)).status_code == 403
+    returned = (await client.patch(url + "/review", headers=admin, json=decision)).json()
+    assert returned["feedback"] == decision["feedback"]
+    story["details"]["Date"] = "2026-10-10"
+    sent = await submit(returned["version"])
+    assert (await client.patch(url + "/review", headers=admin, json=decision)).status_code == 409
+    approval = dict(status="approved", version=sent["version"])
+    approved = (await client.patch(url + "/review", headers=admin, json=approval)).json()
+    assert approved["status"] == "approved"
+    assert (await client.put(url, headers=author, json={**story, "version": approved["version"]})).status_code == 409
+    studio = "/api/v1/admin/studio"
+    async def check(year):
+        return (await client.get(studio + "/coverage", headers=admin,
+                                 params=dict(department="Information Technology", academic_year=year))).json()
+    assert (await check("2025-26"))["approved_count"] == 0
+    coverage = await check("2026-2027")
+    assert coverage["approved_count"] == 1
+    assert "Research grants" in coverage["catalog"]
+    payload = dict(mode="prompt", title="Annual edition", academic_year="2026-27",
+                   reviewed_version=coverage["version"], omitted_sections=["Student directory", "Cohort in numbers"])
+    generated = (await client.post(studio + "/editions", headers=admin, json=payload)).json()
+    pages = generated["document"]["pages"]
+    assert "Rover night" in str(pages) and "Participants" in str(pages)
+    assert "events.univ.edu" not in str(pages)
+    assert "Student directory" not in str(pages) and "Cohort in numbers" not in str(pages)
+    payload["omitted_sections"].append("Clubs & societies")
+    hidden = (await client.post(studio + "/editions", headers=admin, json=payload)).json()
+    assert "Rover night" not in str(hidden["document"]["pages"])
+    await client.patch(url + "/review", headers=admin, json={**decision, "version": approved["version"]})
+    assert (await client.post(studio + "/editions", headers=admin, json=payload)).status_code == 409

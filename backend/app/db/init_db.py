@@ -1,5 +1,10 @@
 import asyncio
 
+from sqlalchemy import inspect, text
+from sqlalchemy.schema import CreateColumn
+
+from app.models.profile import Achievement, Project
+
 from app.db.base import Base
 from app.db.session import engine
 import app.models  # noqa: F401
@@ -8,6 +13,18 @@ import app.models  # noqa: F401
 async def init_db() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        columns = await conn.run_sync(lambda db: inspect(db).get_columns("student_profiles"))
+        if not any(column["name"] == "programme" for column in columns):
+            await conn.execute(text("ALTER TABLE student_profiles ADD COLUMN programme VARCHAR(32)"))
+        for model in (Project, Achievement):
+            table = model.__table__
+            columns = await conn.run_sync(lambda db: inspect(db).get_columns(table.name))
+            if not any(column["name"] == "shared_at" for column in columns):
+                definition = CreateColumn(table.c.shared_at).compile(dialect=conn.dialect)
+                await conn.execute(text(f"ALTER TABLE {table.name} ADD COLUMN {definition}"))
+            for index in table.indexes:
+                if "shared_at" in index.columns:
+                    await conn.run_sync(lambda db: index.create(db, checkfirst=True))
     await engine.dispose()
     print("[OK] Database tables created/verified.")
 

@@ -20,6 +20,7 @@ from app.schemas.newsletter import (
     NewsletterStudentOption,
     NewsletterSummaryOut,
 )
+from app.services.newsletter_evidence import is_internship, project_links
 from app.services.newsletter_agents import (
     PaginationAgent,
     PlannerAgent,
@@ -204,18 +205,25 @@ async def create_newsletter(
     serialized_all: list[dict] = []
     for p in profiles:
         item = _serialize_student_for_snapshot(p)
-        item["overall_score"] = compute_overall_score(item)
+        # The legacy wizard has no approval UI. Leave internships to Studio.
+        item["projects"] = [project for project in item["projects"] if project_links(project)]
+        item["achievements"] = [award for award in item["achievements"] if not is_internship(award)]
+        if payload.top_n or payload.include_spotlight:
+            item["overall_score"] = compute_overall_score(item)
         serialized_all.append(item)
 
     if payload.selected_student_ids:
         order_map = {sid: idx for idx, sid in enumerate(payload.selected_student_ids)}
         serialized_all.sort(key=lambda s: order_map.get(s["student_id"], 9999))
-    else:
+    elif payload.top_n or payload.include_spotlight:
         serialized_all.sort(
             key=lambda s: (-s["overall_score"], -(s["cgpa"] or 0.0), s["full_name"])
         )
         if payload.top_n is not None and payload.top_n > 0:
             serialized_all = serialized_all[: payload.top_n]
+
+    else:
+        serialized_all.sort(key=lambda s: (s["full_name"].casefold(), s["student_id"]))
 
     grouped: dict[str, list[dict]] = defaultdict(list)
     total_projects = 0
@@ -274,7 +282,7 @@ async def create_newsletter(
     ]
 
     # Spotlight is the #1 overall holistic scorer
-    spotlight = serialized_all[0]
+    spotlight = serialized_all[0] if payload.include_spotlight else None
 
     stats = {
         "student_count": len(serialized_all),
@@ -286,10 +294,8 @@ async def create_newsletter(
     }
 
     default_note = (
-        f"As we reflect on the {payload.academic_year} academic year, we spotlight our top "
-        f"{len(serialized_all)} student(s) ranked holistically across projects, achievements, "
-        f"publications, internships, skills, and academics — totaling {total_projects} project(s) "
-        f"and {total_achievements} recognition(s)."
+        f"This {payload.academic_year} edition features {len(serialized_all)} students, "
+        f"{total_projects} projects and {total_achievements} achievements."
     )
     final_note = (payload.editor_note or "").strip() or default_note
 

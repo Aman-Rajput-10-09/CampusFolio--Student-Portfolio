@@ -4,7 +4,8 @@ import uuid
 from collections import defaultdict
 from typing import Any
 
-from sqlalchemy import select
+from fastapi import HTTPException
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -24,14 +25,14 @@ from app.schemas.studio import (
     StudioValidationIssue,
     StudioValidationOut,
 )
-from app.services.newsletter_agents import compute_overall_score
-from app.services.rag_service import retrieve_top_students_rag
+from app.services.submissions import approved_stories
+from app.services.section_catalog import CATALOG
+from app.services.annual_issue import ACHIEVEMENT_SECTIONS, TOPICS, collect_stories, review_version, story_pages, topic
 from app.services.studio_templates import (
     THEMES,
     build_about_page,
     build_back_cover_page,
     build_cover_page,
-    build_hod_message_page,
     build_toc_page,
     get_theme,
     _footer_el,
@@ -46,6 +47,8 @@ def recompute_studio_toc(doc: StudioDocument) -> StudioDocument:
     """Recompute sequential page numbers and sync all TOC elements."""
     inner_num = 1
     entries: list[dict[str, str]] = []
+    previous = None
+    section_number = 0
     for page in doc.pages:
         if page.template_key in ("cover", "toc") or not page.show_in_toc:
             if page.template_key == "back_cover":
@@ -55,18 +58,46 @@ def recompute_studio_toc(doc: StudioDocument) -> StudioDocument:
                 page.page_number = 0
         else:
             page.page_number = inner_num
-            entries.append({"title": page.title, "page": str(inner_num).zfill(2)})
+            section = re.sub(r" \(\d+\)$", "", page.title) if page.template_key == "annual_section" else None
+            if section and section != previous:
+                section_number += 1
+            if section and section == previous:
+                start = entries[-1]["page"].split("–")[0]
+                entries[-1]["page"] = f"{start}–{inner_num:02d}"
+            else:
+                entries.append({"title": section or page.title, "page": str(inner_num).zfill(2)})
+            previous = section
             inner_num += 1
 
         # Sync page_number elements
         for el in page.elements:
+            if el.type == "header" and page.template_key == "annual_section":
+                el.content = re.sub(r"SECTION \d+$", f"SECTION {section_number:02d}", el.content)
             if el.type == "page_number":
                 el.content = str(page.page_number).zfill(2) if page.page_number > 0 else ""
 
+    # Keep long annual indexes printable. Reuse continuation pages on every save.
+    primary = next((p for p in doc.pages if p.template_key == "toc"), None)
+    continuations = [p for p in doc.pages if p.template_key == "toc_more"]
+    doc.pages = [p for p in doc.pages if p.template_key != "toc_more"]
+    index_pages = max(1, (len(entries) + 29) // 30)
+    capacity = max(1, (len(entries) + index_pages - 1) // index_pages)
+    if primary:
+        offset = doc.pages.index(primary) + 1
+        for index, start in enumerate(range(capacity, len(entries), capacity)):
+            extra = continuations[index] if index < len(continuations) else build_toc_page(doc.theme)
+            extra.template_key = "toc_more"
+            extra.title = f"Contents ({index + 2})"
+            for el in extra.elements:
+                if el.type == "heading":
+                    el.content = f"Contents / {index + 2}"
+                if el.type == "toc":
+                    el.meta["entries"] = entries[start:start + capacity]
+            doc.pages.insert(offset + index, extra)
     for page in doc.pages:
         for el in page.elements:
-            if el.type == "toc":
-                el.meta = {**(el.meta or {}), "entries": entries}
+            if el.type == "toc" and page.template_key != "toc_more":
+                el.meta = {**(el.meta or {}), "entries": entries[:capacity] if primary else entries}
 
     return doc
 
@@ -183,28 +214,28 @@ def apply_studio_operations(
                     el.size = op.size
 
         elif kind == "apply_theme":
-            old_bg = updated.theme.background_color.lower()
-            old_primary = updated.theme.primary_color.lower()
+            previous = updated.theme
+            palette = {
+                getattr(previous, field).lower(): getattr(op.theme, field)
+                for field in ("background_color", "surface_color", "text_color", "muted_text_color",
+                              "primary_color", "secondary_color")
+            }
+            if previous.key == "campus":
+                palette.update({color: op.theme.primary_color for color in ("#ae3024", "#00675c", "#6a3487")})
             updated.theme = op.theme.model_copy(deep=True)
             if op.recolor_pages:
                 for pg in updated.pages:
                     if pg.background.type == "solid":
                         pg.background.color = op.theme.background_color
                     for el in pg.elements:
-                        if el.type == "heading":
-                            el.style.font_family = op.theme.heading_font
-                            if el.style.color.lower() == old_primary:
-                                el.style.color = op.theme.primary_color
-                            elif el.style.background_color.lower() == old_primary:
-                                el.style.background_color = op.theme.primary_color
-                        elif el.type in ("text", "footer"):
-                            el.style.font_family = op.theme.body_font
-                            if el.style.color.lower() == old_primary:
-                                el.style.color = op.theme.primary_color
-                        elif el.type == "page_number":
-                            el.style.color = op.theme.primary_color
-                        elif el.type == "shape" and el.style.background_color.lower() == old_bg:
-                            el.style.background_color = op.theme.surface_color
+                        for field in ("color", "background_color", "border_color"):
+                            old = getattr(el.style, field).lower()
+                            if old in palette:
+                                setattr(el.style, field, palette[old])
+                        for series in el.meta.get("series") or []:
+                            if isinstance(series, dict) and str(series.get("color")).lower() in palette:
+                                series["color"] = palette[series["color"].lower()]
+                        el.style.font_family = op.theme.heading_font if el.type == "heading" else op.theme.body_font
 
         elif kind == "update_table_of_contents":
             recompute_studio_toc(updated)
@@ -307,11 +338,7 @@ class DesignValidationAgent:
         )
 
 
-async def _fetch_ranked_students(
-    db: AsyncSession,
-    department: str | None = None,
-    top_n: int = 6,
-) -> list[dict[str, Any]]:
+async def _fetch_students(db: AsyncSession, department: str) -> list[dict[str, Any]]:
     stmt = (
         select(StudentProfile)
         .join(User, User.id == StudentProfile.user_id)
@@ -323,22 +350,20 @@ async def _fetch_ranked_students(
         .where(User.status == AccountStatus.ACTIVE)
     )
     if department and department.strip() and department.lower() != "all":
-        stmt = stmt.where(StudentProfile.department.ilike(f"%{department.strip()}%"))
+        stmt = stmt.where(func.lower(func.trim(StudentProfile.department)) == department.strip().lower())
 
     profiles = list((await db.execute(stmt)).scalars().all())
     serialized: list[dict[str, Any]] = []
     for p in profiles:
         item = {
             "student_id": p.user_id,
+            "programme": p.programme,
             "full_name": p.user.full_name,
-            "email": p.user.email,
             "roll_number": p.roll_number,
             "department": p.department,
             "year_of_study": p.year_of_study,
             "cgpa": p.cgpa,
             "headline": p.headline,
-            "bio": p.bio,
-            "resume_summary": p.resume_summary,
             "skills": list(p.skills or []),
             "avatar_url": p.avatar_url,
             "projects": [
@@ -347,6 +372,8 @@ async def _fetch_ranked_students(
                     "title": pr.title,
                     "description": pr.description,
                     "tech_stack": list(pr.tech_stack or []),
+                    "repo_url": pr.repo_url,
+                    "live_url": pr.live_url,
                 }
                 for pr in p.projects
             ],
@@ -363,11 +390,8 @@ async def _fetch_ranked_students(
                 for ac in p.achievements
             ],
         }
-        item["overall_score"] = compute_overall_score(item)
         serialized.append(item)
-
-    serialized.sort(key=lambda s: (-s["overall_score"], -(s["cgpa"] or 0.0), s["full_name"]))
-    return serialized[:top_n] if top_n > 0 else serialized
+    return serialized
 
 
 async def _fetch_faculty(
@@ -381,7 +405,7 @@ async def _fetch_faculty(
         .where(User.status == AccountStatus.ACTIVE)
     )
     if department and department.strip() and department.lower() != "all":
-        stmt = stmt.where(FacultyProfile.department.ilike(f"%{department.strip()}%"))
+        stmt = stmt.where(func.lower(func.trim(FacultyProfile.department)) == department.strip().lower())
     rows = list((await db.execute(stmt)).scalars().all())
     return [
         {
@@ -584,8 +608,8 @@ def _build_analytics_page(
 
     return StudioPage(
         id=_uid(),
-        title="Placement & Cohort Analytics",
-        template_key="placement_stats",
+        title="Cohort in numbers",
+        template_key="cohort_stats",
         background=PageBackground(type="solid", color=theme.background_color),
         elements=[
             StudioElement(
@@ -593,7 +617,7 @@ def _build_analytics_page(
                 type="heading",
                 position=Position(x=0.07, y=0.05),
                 size=Size(width=0.86, height=0.065),
-                content="Placement & Cohort Analytics",
+                content="Cohort in numbers",
                 style=ElementStyle(
                     font_family=theme.heading_font,
                     font_size=26,
@@ -608,8 +632,8 @@ def _build_analytics_page(
                 type="statistics_card",
                 position=Position(x=0.07, y=0.135),
                 size=Size(width=0.265, height=0.12),
-                content="Top Students",
-                meta={"value": str(len(students)), "caption": "Featured Merit Rank"},
+                content="Students",
+                meta={"value": str(len(students)), "caption": "Active profiles"},
                 style=ElementStyle(
                     background_color=theme.surface_color,
                     color=theme.primary_color,
@@ -624,7 +648,7 @@ def _build_analytics_page(
                 position=Position(x=0.367, y=0.135),
                 size=Size(width=0.265, height=0.12),
                 content="Projects",
-                meta={"value": str(total_projects), "caption": "Verified Builds"},
+                meta={"value": str(total_projects), "caption": "Portfolio entries"},
                 style=ElementStyle(
                     background_color=theme.surface_color,
                     color=theme.secondary_color,
@@ -639,7 +663,7 @@ def _build_analytics_page(
                 position=Position(x=0.665, y=0.135),
                 size=Size(width=0.265, height=0.12),
                 content="Achievements",
-                meta={"value": str(total_awards), "caption": "Awards & Papers"},
+                meta={"value": str(total_awards), "caption": "Portfolio entries"},
                 style=ElementStyle(
                     background_color=theme.surface_color,
                     color=theme.primary_color,
@@ -653,11 +677,11 @@ def _build_analytics_page(
                 type="bar_chart",
                 position=Position(x=0.07, y=0.285),
                 size=Size(width=0.86, height=0.305),
-                content="Top Skills Among Featured Students",
+                content="Most reported skills",
                 meta={
                     "x_key": "label",
                     "series": [{"key": "count", "name": "Students", "color": theme.secondary_color}],
-                    "rows": top_skills or [{"label": "Python", "count": 1}],
+                    "rows": top_skills,
                 },
                 style=ElementStyle(
                     background_color=theme.surface_color,
@@ -687,13 +711,9 @@ def _build_analytics_page(
                 type="pie_chart",
                 position=Position(x=0.515, y=0.615),
                 size=Size(width=0.415, height=0.28),
-                content="Placement Snapshot (Sample)",
-                meta={
-                    "rows": [
-                        {"name": "Placed (67%)", "value": 67},
-                        {"name": "Higher Studies / Other", "value": 33},
-                    ]
-                },
+                content="Portfolio entries",
+                meta={"rows": [{"name": "Projects", "value": total_projects},
+                               {"name": "Achievements", "value": total_awards}]},
                 style=ElementStyle(
                     background_color=theme.surface_color,
                     border_radius=12,
@@ -709,6 +729,8 @@ def _build_analytics_page(
 
 def _detect_theme_from_prompt(prompt: str) -> StudioTheme | None:
     p = prompt.lower()
+    if "campus print" in p or "vibrant" in p or "lively" in p:
+        return get_theme("campus")
     if "navy" in p and "gold" in p:
         return get_theme("editorial_navy")
     if "forest" in p or ("green" in p and "gold" in p):
@@ -746,6 +768,17 @@ def _detect_color_hex(prompt: str) -> str | None:
     return m.group(0).upper() if m else None
 
 
+async def annual_sources(db, department):
+    if not department.strip():
+        raise HTTPException(422, "Choose a department or enter All.")
+    department = department.strip()
+    students = await _fetch_students(db, department)
+    faculty = await _fetch_faculty(db, department)
+    if not students and not faculty:
+        raise HTTPException(422, "No active profiles found. Check the department name.")
+    return students, faculty
+
+
 async def generate_studio_document_from_prompt(
     db: AsyncSession,
     *,
@@ -755,26 +788,42 @@ async def generate_studio_document_from_prompt(
     department: str,
     theme_key: str,
     prompt: str | None = None,
-    top_n: int = 6,
+    academic_places: int = 3,
+    omitted_sections=(),
+    contributions=(),
+    featured=(),
+    excluded=(),
+    approved=(),
+    reviewed_version=None,
+    assignments=None,
 ) -> StudioDocument:
-    """Planner + Data Retrieval + Chart + Layout + Pagination pipeline."""
     theme = (_detect_theme_from_prompt(prompt or "") if prompt else None) or get_theme(theme_key)
-    students = await _fetch_ranked_students(db, department=department, top_n=top_n)
-    faculty = await _fetch_faculty(db, department=department)
-
-    hod_name = faculty[0]["full_name"] if faculty else "Prof. Dr. Amandeep Verma"
-    hod_avatar = faculty[0].get("avatar_url") or "" if faculty else ""
-
-    pages: list[StudioPage] = [
+    students, faculty = await annual_sources(db, department)
+    submissions = await approved_stories(db, department, academic_year)
+    if (approved or reviewed_version) and reviewed_version != review_version(
+        collect_stories(students, faculty, academic_places, submissions=submissions)
+    ):
+        raise HTTPException(409, "Profiles or submissions changed. Review coverage again before creating this issue.")
+    if any(section not in ACHIEVEMENT_SECTIONS for section in (assignments or {}).values()):
+        raise HTTPException(422, "Choose a supported achievement section.")
+    sections = collect_stories(students, faculty, academic_places, contributions, featured, assignments, submissions)
+    excluded, approved = set(excluded), set(approved)
+    omitted = {name.strip().casefold() for name in omitted_sections}
+    sections = {name: items for name, items in sections.items() if name.casefold() not in omitted}
+    for name, items in sections.items():
+        sections[name] = [
+            item for item in items if item["key"] not in excluded
+            and (not item.get("requires_approval") or item["key"] in approved)
+        ]
+    pages = [
         build_cover_page(title, academic_year, department, subtitle, theme),
         build_toc_page(theme),
-        build_about_page(theme, department),
-        build_hod_message_page(theme, department, author=hod_name, avatar_url=hod_avatar),
     ]
-    if faculty:
-        pages.append(_build_faculty_page(theme, department, faculty))
-    pages.extend(_build_student_pages(theme, department, students, per_page=2))
-    pages.append(_build_analytics_page(theme, department, students))
+    if students and "cohort in numbers" not in omitted:
+        pages.append(_build_analytics_page(theme, department, students))
+    elif not any(sections.values()):
+        raise HTTPException(422, "Choose at least one section with approved content or add a story.")
+    pages.extend(story_pages(theme, department, academic_year, sections))
     pages.append(build_back_cover_page(theme, title=title, academic_year=academic_year))
 
     doc = StudioDocument(
@@ -787,6 +836,42 @@ async def generate_studio_document_from_prompt(
         pages=pages,
     )
     return recompute_studio_toc(doc)
+
+
+def matching_sections(text, doc):
+    """Recognize section aliases and custom editorial titles, preserving request order."""
+    normalized = text.casefold().replace("-", " ")
+    hits = {}
+    patterns = TOPICS + [
+        ("Academic honours", r"academics?|cgpa|toppers?"),
+        ("Project showcase", r"projects?"),
+        ("Faculty", r"faculty(?! research)"),
+        ("Student directory", r"student directory|students"),
+        ("Awards & distinctions", r"awards?|achievements?"),
+        ("Editorial", r"editorial"),
+        ("Campus life", r"campus life"),
+        ("Cohort in numbers", r"analytics|charts?"),
+    ]
+    patterns.extend((name, re.escape(name.casefold())) for name in CATALOG)
+    for page in doc.pages:
+        if page.template_key == "annual_section":
+            title = re.sub(r" \(\d+\)$", "", page.title)
+            patterns.append((title, re.escape(title.casefold())))
+    for section, pattern in patterns:
+        match = re.search(rf"\b(?:{pattern})\b", normalized)
+        if match:
+            hits[section] = match.start()
+    if len(hits) > 1 and "student directory" not in normalized:
+        hits.pop("Student directory", None)
+    if re.search(r"(?:m\.?tech|master[’']?s|faculty|doctoral|ph\.?d) research", normalized):
+        hits.pop("Research & publications", None)
+    if len(hits) > 1 and "awards" not in normalized:
+        hits.pop("Awards & distinctions", None)
+    return sorted(hits, key=hits.get)
+
+
+def section_pages(doc, name):
+    return [page for page in doc.pages if re.sub(r" \(\d+\)$", "", page.title) == name]
 
 
 async def plan_ai_operations(
@@ -806,91 +891,129 @@ async def plan_ai_operations(
     if target_page is None and doc.pages:
         target_page = doc.pages[0]
 
-    # 1. Theme change request
+    requested = matching_sections(p, doc)
+    existing = {el.meta.get("source") for pg in doc.pages for el in pg.elements if el.meta.get("source")}
+    if re.search(r"\b(missing|coverage|audit|gaps?|suggestions?|recommend|review|improve)\b", p):
+        students = await _fetch_students(db, doc.department)
+        faculty = await _fetch_faculty(db, doc.department)
+        submissions = await approved_stories(db, doc.department, doc.academic_year)
+        sections = collect_stories(students, faculty, submissions=submissions)
+        gaps = []
+        for name, items in sections.items():
+            if not section_pages(doc, name):
+                gaps.append(f"{name} ({len(items)})")
+        report = DesignValidationAgent.validate(doc)
+        messages = [f"{len(doc.pages)} pages. {len(students)} active students and {len(faculty)} faculty in scope.",
+                    "Available sections absent from the draft: " + (", ".join(gaps) or "none") + ".",
+                    f"Layout checks found {report.issue_count} issues."]
+        messages.extend(f"{issue.page_title}: {issue.suggestion}" for issue in report.issues[:3])
+        if not any(el.type == "image" for pg in doc.pages if pg.template_key == "annual_section" for el in pg.elements):
+            messages.append("Add a publication photo to a club or lab feature for visual variety.")
+        messages.append("Check omissions with the editor. Projects and internships require approval during annual review.")
+        return "\n".join(messages), []
+
+    if re.search(r"\b(move|put|place|bring)\b", p) and re.search(r"\b(before|after)\b", p):
+        left, relation, right = re.split(r"\b(before|after)\b", p, maxsplit=1)
+        first, second = matching_sections(left, doc), matching_sections(right, doc)
+        if len(first) != 1 or len(second) != 1 or first == second:
+            return "Name two different sections, for example ‘Move startups before clubs’.", []
+        moving, anchor = section_pages(doc, first[0]), section_pages(doc, second[0])
+        if not moving or not anchor:
+            return "Both sections must already be in the edition.", []
+        ids = [pg.id for pg in doc.pages if pg not in moving]
+        insert = ids.index(anchor[0].id) if relation == "before" else ids.index(anchor[-1].id) + 1
+        ids[insert:insert] = [pg.id for pg in moving]
+        return f"Move {len(moving)} pages of {first[0]} {relation} {second[0]} and refresh contents.", [
+            {"op": "reorder_pages", "page_ids": ids}]
+
+    if re.search(r"\b(where|which pages?|find|locate|how many|show)\b", p) and requested:
+        return "\n".join(f"{name}: " + (", ".join(str(i+1) for i, pg in enumerate(doc.pages)
+                           if pg in section_pages(doc, name)) or "absent") for name in requested), []
+    if re.search(r"\b(don't|do not|never|avoid)\b", p):
+        return "Please describe only the changes to make. No edits proposed.", []
+
     detected_theme = _detect_theme_from_prompt(p)
-    if detected_theme and any(w in p for w in ("theme", "look", "palette", "cover page", "dark editorial", "consistent")):
+    if detected_theme and any(w in p for w in ("theme", "look", "palette", "apply", "vibrant", "lively", "campus print")):
         ops.append({"op": "apply_theme", "theme": detected_theme.model_dump(), "recolor_pages": True})
-        messages.append(f"Applied the **{detected_theme.name}** theme across the newsletter.")
+        messages.append(f"Apply {detected_theme.name} colours and fonts throughout the edition.")
 
-    # 2. Scoped color change on heading or selected element
-    detected_color = _detect_color_hex(p)
-    if detected_color and ("heading" in p or "color" in p) and target_page is not None and "theme" not in p:
+    color = _detect_color_hex(p)
+    bigger = re.search(r"\b(bigger|larger|increase)\b", p)
+    smaller = re.search(r"\b(smaller|decrease|shrink)\b", p)
+    exact_size = re.search(r"\b(\d{1,2})\s*(?:pt|points?)\b", p)
+    alignment = re.search(r"\b(center|centre|align left|align right)\b", p)
+    if color and detected_theme and ops:
+        color = None
+    if (color or bigger or smaller or exact_size or alignment) and target_page:
+        pages = [target_page]
+        if "all pages" in p or "all headings" in p or "whole issue" in p:
+            pages = doc.pages
+        elif requested and not re.search(r"\b(add|create|generate)\b", p):
+            pages = [pg for name in requested for pg in section_pages(doc, name)]
+        page_match = re.search(r"\bpage (\d+)\b", p)
+        if page_match:
+            number = int(page_match.group(1))
+            if not 1 <= number <= len(doc.pages):
+                return f"Choose a page from 1 to {len(doc.pages)}.", []
+            pages = [doc.pages[number-1]]
         changed = 0
-        for el in target_page.elements:
-            if (selected_element_ids and el.id in selected_element_ids) or (
-                not selected_element_ids and el.type == "heading"
-            ):
-                ops.append(
-                    {
-                        "op": "update_element",
-                        "page_id": target_page.id,
-                        "element_id": el.id,
-                        "style": {"color": detected_color},
-                    }
-                )
+        for pg in pages:
+            for el in pg.elements:
+                if el.locked or el.type not in ("heading", "text", "header", "footer"):
+                    continue
+                if selected_element_ids and pages == [target_page] and "heading" not in p:
+                    if el.id not in selected_element_ids:
+                        continue
+                elif el.type != ("text" if "body" in p else "heading"):
+                    continue
+                style = {}
+                if color:
+                    style["color"] = color
+                if bigger or smaller or exact_size:
+                    size = int(exact_size[1]) if exact_size else el.style.font_size + (2 if bigger else -2)
+                    style["font_size"] = max(8, min(96, size))
+                if alignment:
+                    style["text_align"] = {"centre": "center", "align left": "left", "align right": "right"}.get(alignment[1], alignment[1])
+                ops.append(dict(op="update_element", page_id=pg.id, element_id=el.id, style=style))
                 changed += 1
-        if changed:
-            messages.append(
-                f"Updated {changed} heading/element(s) on **{target_page.title}** to `{detected_color}`."
-            )
+        messages.append(f"Restyle {changed} text elements across {len(pages)} pages. Check line wrapping before export.")
 
-    # 3. Resize text / font size edits
-    if ("bigger" in p or "larger" in p or "increase" in p) and target_page is not None:
-        for el in target_page.elements:
-            if (selected_element_ids and el.id in selected_element_ids) or el.type == "heading":
-                ops.append(
-                    {
-                        "op": "update_element",
-                        "page_id": target_page.id,
-                        "element_id": el.id,
-                        "style": {"font_size": min(72, el.style.font_size + 6)},
-                    }
-                )
-        messages.append(f"Increased font size on **{target_page.title}**.")
-
-    # 4. Add Top N students page (RAG or holistic ranked)
-    if any(k in p for k in ("top ", "student", "hackathon", "internship", "achievement")) and "add" in p:
-        m_num = re.search(r"top\s+(\d+)", p)
-        n = int(m_num.group(1)) if m_num else 4
-        if "hackathon" in p or "internship" in p or "research" in p:
-            rag_res = await retrieve_top_students_rag(db, query=prompt, top_k=min(n, 8), department=doc.department)
-            ids = {r["student_id"] for r in rag_res["results"]}
-            all_st = await _fetch_ranked_students(db, department=doc.department, top_n=50)
-            chosen = [s for s in all_st if s["student_id"] in ids][:n] or all_st[:n]
-        else:
-            chosen = await _fetch_ranked_students(db, department=doc.department, top_n=min(n, 10))
-        new_pages = _build_student_pages(doc.theme, doc.department, chosen, per_page=2)
-        for npg in new_pages:
-            ops.append({"op": "add_page", "page": npg.model_dump()})
-        messages.append(f"Added {len(new_pages)} page(s) featuring {len(chosen)} matching student(s).")
-
-    # 5. Add Faculty Directory
-    if "faculty" in p and ("add" in p or "directory" in p or "create" in p):
-        fac = await _fetch_faculty(db, department=doc.department)
-        f_page = _build_faculty_page(doc.theme, doc.department, fac)
-        ops.append({"op": "add_page", "page": f_page.model_dump()})
-        messages.append(f"Added a **Faculty Directory** page with {len(fac)} active faculty member(s).")
-
-    # 6. Add Placement / Analytics Charts page
-    if any(k in p for k in ("chart", "placement", "stat", "bar", "pie")) and (
-        "add" in p or "create" in p or "generate" in p
-    ):
-        st = await _fetch_ranked_students(db, department=doc.department, top_n=20)
-        c_page = _build_analytics_page(doc.theme, doc.department, st)
-        ops.append({"op": "add_page", "page": c_page.model_dump()})
-        messages.append("Added a **Placement & Cohort Analytics** page with Bar, Donut & Pie charts.")
-
-    # 7. Add HOD Message
-    if "hod" in p and ("add" in p or "message" in p):
-        fac = await _fetch_faculty(db, department=doc.department)
-        hod_name = fac[0]["full_name"] if fac else "Prof. Dr. Amandeep Verma"
-        hod_avatar = fac[0].get("avatar_url") or "" if fac else ""
-        h_page = build_hod_message_page(doc.theme, doc.department, author=hod_name, avatar_url=hod_avatar)
-        ops.append({"op": "add_page", "page": h_page.model_dump()})
-        messages.append(f"Added a **Words from the HOD** page featuring {hod_name}.")
+    if re.search(r"\b(add|create|insert|generate|include)\b", p) and requested:
+        count = re.search(r"top\s+(\d+)", p)
+        places = int(count.group(1)) if count else 3
+        students = await _fetch_students(db, doc.department)
+        faculty = await _fetch_faculty(db, doc.department) if "Faculty" in requested else []
+        submissions = await approved_stories(db, doc.department, doc.academic_year)
+        sections = collect_stories(students, faculty, places, submissions=submissions)
+        additions = {}
+        for name in requested:
+            if name in ("Internships", "Project showcase"):
+                messages.append(f"{name} requires approval in Build annual issue → Review coverage.")
+                continue
+            if name == "Academic honours" and section_pages(doc, name):
+                messages.append("Academic honours already exist. Adjust the cutoff in annual review to keep cohorts consistent.")
+                continue
+            if name == "Cohort in numbers":
+                if not section_pages(doc, name) and students:
+                    ops.append(dict(op="add_page", page=_build_analytics_page(doc.theme, doc.department, students).model_dump()))
+                    messages.append("Add current cohort charts.")
+                else:
+                    messages.append("Charts already present or no students available.")
+                continue
+            items = [item for item in sections.get(name, []) if not item.get("requires_approval")
+                     and item["key"] not in existing]
+            if items:
+                additions[name] = items
+                messages.append(f"{name}: add {len(items)} portfolio entries.")
+            else:
+                messages.append(f"{name}: no new eligible entries. Use a department contribution for an approved story.")
+        for page in story_pages(doc.theme, doc.department, doc.academic_year, additions):
+            ops.append(dict(op="add_page", page=page.model_dump()))
+    if "placement" in p or "hod" in p:
+        messages.append("Enter verified figures or an approved message in Department contributions.")
 
     # 8. Add Divider or Heading element on current page
-    if "divider" in p and target_page is not None:
+    if "divider" in p and "add" in p and target_page is not None:
         ops.append(
             {
                 "op": "add_element",
@@ -906,7 +1029,7 @@ async def plan_ai_operations(
         messages.append(f"Added an accent divider line to **{target_page.title}**.")
 
     # 9. Update Table of Contents
-    if "table of contents" in p or "toc" in p:
+    if ("table of contents" in p or "toc" in p) and ("refresh" in p or "update" in p):
         ops.append({"op": "update_table_of_contents"})
         messages.append("Synchronized page numbers and the Table of Contents.")
 
@@ -916,31 +1039,9 @@ async def plan_ai_operations(
             ops.append({"op": "delete_element", "page_id": target_page.id, "element_id": eid})
         messages.append(f"Removed {len(selected_element_ids)} selected element(s).")
 
-    # Fallback: add a polished editorial callout on current page if nothing matched
-    if not ops and target_page is not None:
-        ops.append(
-            {
-                "op": "add_element",
-                "page_id": target_page.id,
-                "element": StudioElement(
-                    type="text",
-                    position=Position(x=0.08, y=0.72),
-                    size=Size(width=0.84, height=0.14),
-                    content=prompt.strip(),
-                    style=ElementStyle(
-                        font_family=doc.theme.body_font,
-                        font_size=11,
-                        color=doc.theme.text_color,
-                        background_color=doc.theme.surface_color,
-                        border_width=1,
-                        border_color=doc.theme.primary_color,
-                        border_radius=10,
-                        padding=14,
-                    ),
-                ).model_dump(),
-            }
-        )
-        messages.append(f"Added a styled text block to **{target_page.title}** with your note.")
+    if not ops and not messages:
+        return ("I couldn't match that request. Try ‘Review coverage’, ‘Add startups and clubs’, "
+                "‘Move startups before clubs’ or ‘Center the headings on page 3’. No edits proposed."), []
 
     return " ".join(messages), ops
 

@@ -226,6 +226,26 @@ StudioOperation = Annotated[
 # ─────────── API Request / Response Models ───────────
 
 
+class EditorialContribution(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    section: str = Field(min_length=2, max_length=28, pattern=r"^[^\r\n]+$")
+    details: dict[str, str] = Field(default_factory=dict, max_length=5)
+    photo: str | None = Field(default=None, pattern=r"^/uploads/[a-f0-9]{32}\.(png|jpg|webp)$")
+
+    @model_validator(mode="after")
+    def protect_review_sections(self):
+        from app.services.section_catalog import AUTOMATIC, CATALOG
+        if any(k not in CATALOG.get(self.section, {}).get("fields", [])[1:] or len(v) > 120
+               for k, v in self.details.items()):
+            raise ValueError("Use the section’s suggested fields")
+        if self.section.casefold() in {name.casefold() for name in AUTOMATIC}:
+            raise ValueError("Use profile review for this section")
+        return self
+    title: str = Field(min_length=1, max_length=200)
+    credit: str = Field(min_length=1, max_length=220)
+    body: str = Field(min_length=1, max_length=10000)
+
+
 class StudioEditionCreate(BaseModel):
     title: str = Field(..., min_length=2, max_length=220)
     subtitle: str = Field(default="", max_length=400)
@@ -234,7 +254,15 @@ class StudioEditionCreate(BaseModel):
     theme_key: str = "uiet_dark"
     mode: Literal["blank", "prompt", "from_template"] = "blank"
     prompt: str | None = None
-    top_n: int = Field(default=6, ge=1, le=50)
+    # Legacy clients may still send top_n. Only academic honours have a cutoff.
+    omitted_sections: list[str] = Field(default_factory=list)
+    assignments: dict[str, str] = Field(default_factory=dict)
+    approved: list[str] = Field(default_factory=list)
+    reviewed_version: str | None = None
+    academic_places: int = Field(default=3, ge=0, le=50)
+    contributions: list[EditorialContribution] = Field(default_factory=list)
+    featured: list[str] = Field(default_factory=list)
+    excluded: list[str] = Field(default_factory=list)
 
 
 class StudioOperationsRequest(BaseModel):

@@ -3,11 +3,11 @@ import html
 import math
 import mimetypes
 import subprocess
-import uuid
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app.schemas.studio import StudioDocument, StudioElement, StudioPage
+from app.schemas.studio import StudioDocument, StudioElement
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 PROJECT_ROOT = BACKEND_ROOT.parent
@@ -41,7 +41,11 @@ def _inline_image_src(url: str) -> str:
         disk_path = BACKEND_ROOT / url.lstrip("/")
     elif url.startswith("/assets/"):
         disk_path = PROJECT_ROOT / "frontend" / "public" / url.lstrip("/")
-    if disk_path and disk_path.exists():
+    if disk_path:
+        root = BACKEND_ROOT / "uploads" if url.startswith("/uploads/") else PROJECT_ROOT / "frontend/public/assets"
+        if not disk_path.resolve().is_relative_to(root.resolve()) or not disk_path.is_file():
+            return ""
+
         mime, _ = mimetypes.guess_type(str(disk_path))
         b64 = base64.b64encode(disk_path.read_bytes()).decode("ascii")
         return f"data:{mime or 'image/png'};base64,{b64}"
@@ -73,9 +77,10 @@ def _render_svg_bar_chart(meta: dict, color: str) -> str:
             by = pad_t + inner_h - bh
             fill = ser.get("color") or CHART_COLORS[s_idx % len(CHART_COLORS)]
             bars.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bar_w - 2:.1f}" height="{bh:.1f}" rx="3" fill="{fill}" />')
+            bars.append(f'<text x="{bx+(bar_w-2)/2:.1f}" y="{by-4:.1f}" fill="currentColor" font-size="10" text-anchor="middle">{val:g}</text>')
         label = html.escape(str(row.get(meta.get("x_key", "label"), ""))[:10])
         lx = pad_l + i * group_w + group_w / 2
-        bars.append(f'<text x="{lx:.1f}" y="{h - 14}" fill="#CBD5E1" font-size="9" text-anchor="middle">{label}</text>')
+        bars.append(f'<text x="{lx:.1f}" y="{h - 14}" fill="currentColor" font-size="9" text-anchor="middle">{label}</text>')
 
     return (
         f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:100%;display:block;">'
@@ -114,10 +119,13 @@ def _render_svg_pie(meta: dict, donut: bool = False) -> str:
             )
         else:
             d = f"M {cx} {cy} L {x1:.2f} {y1:.2f} A {r_outer} {r_outer} 0 {large} 1 {x2:.2f} {y2:.2f} Z"
-        paths.append(f'<path d="{d}" fill="{fill}" />')
+        if frac == 1:
+            paths.append(f'<circle cx="{cx}" cy="{cy}" r="{(r_outer+r_inner)/2}" stroke="{fill}" stroke-width="{r_outer-r_inner}" fill="none"/>')
+        else:
+            paths.append(f'<path d="{d}" fill="{fill}" />')
         label = html.escape(str(row.get("name", ""))[:20])
         legends.append(
-            f'<div style="display:flex;align-items:center;gap:6px;font-size:10px;color:#E2E8F0;margin-bottom:4px;">'
+            f'<div style="display:flex;align-items:center;gap:6px;font-size:10px;color:inherit;margin-bottom:4px;">'
             f'<span style="width:9px;height:9px;border-radius:2px;background:{fill};display:inline-block;"></span>'
             f"<span>{label} ({int(round(frac * 100))}%)</span></div>"
         )
@@ -130,7 +138,7 @@ def _render_svg_pie(meta: dict, donut: bool = False) -> str:
     )
 
 
-def _render_element_html(el: StudioElement, theme_primary: str) -> str:
+def _render_element_html(el: StudioElement, theme_primary: str, ink: str = "#FFFFFF") -> str:
     st = el.style
     pos_css = (
         f"position:absolute;"
@@ -154,7 +162,7 @@ def _render_element_html(el: StudioElement, theme_primary: str) -> str:
         f"text-align:{st.text_align};"
         f"line-height:{st.line_height};"
         f"letter-spacing:{st.letter_spacing}px;"
-        f"overflow:hidden;"
+        f"overflow:hidden;overflow-wrap:anywhere;"
     )
 
     if el.type in ("shape", "divider"):
@@ -163,7 +171,7 @@ def _render_element_html(el: StudioElement, theme_primary: str) -> str:
     if el.type == "image":
         src = _inline_image_src(el.content)
         alt = html.escape(str((el.meta or {}).get("alt", "")))
-        return f'<div style="{pos_css}"><img src="{src}" alt="{alt}" style="width:100%;height:100%;object-fit:{st.object_fit};border-radius:{st.border_radius}px;display:block;" /></div>'
+        return f'<div style="{pos_css}"><img src="{html.escape(src)}" alt="{alt}" style="width:100%;height:100%;object-fit:{st.object_fit};border-radius:{st.border_radius}px;display:block;" /></div>'
 
     if el.type in ("heading", "text", "header", "footer", "page_number"):
         text = html.escape(el.content).replace("\n", "<br/>")
@@ -171,11 +179,12 @@ def _render_element_html(el: StudioElement, theme_primary: str) -> str:
 
     if el.type == "toc":
         entries = (el.meta or {}).get("entries") or []
-        cols = 2 if len(entries) <= 14 else 3
+        cols = 1 if len(entries) <= 18 else 2
+        point_size = 14 if cols == 1 else 10.5
         items = "".join(
-            f'<div style="display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(255,255,255,0.18);padding-bottom:6px;margin-bottom:8px;">'
-            f'<span style="font-size:10.5pt;color:#FFFFFF;">{html.escape(str(e.get("title", "")))}</span>'
-            f'<strong style="font-size:11pt;color:{theme_primary};">{html.escape(str(e.get("page", "")))}</strong></div>'
+            f'<div style="break-inside:avoid;display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid rgba(255,255,255,0.18);padding-bottom:6px;margin-bottom:8px;">'
+            f'<span style="font-size:{point_size}pt;color:inherit;">{html.escape(str(e.get("title", "")))}</span>'
+            f'<strong style="white-space:nowrap;font-size:{point_size}pt;color:{theme_primary};">{html.escape(str(e.get("page", "")))}</strong></div>'
             for e in entries
         )
         return f'<div style="{pos_css}column-count:{cols};column-gap:22px;">{items}</div>'
@@ -186,7 +195,7 @@ def _render_element_html(el: StudioElement, theme_primary: str) -> str:
         return (
             f'<div style="{pos_css}display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;">'
             f'<div style="font-size:24pt;font-weight:800;line-height:1.1;color:{st.color};">{val}</div>'
-            f'<div style="font-size:9pt;font-weight:700;color:#FFFFFF;margin-top:4px;text-transform:uppercase;letter-spacing:1px;">{html.escape(el.content)}</div>'
+            f'<div style="font-size:9pt;font-weight:700;color:{ink};margin-top:4px;text-transform:uppercase;letter-spacing:1px;">{html.escape(el.content)}</div>'
             f'<div style="font-size:7.5pt;color:#94A3B8;margin-top:2px;">{cap}</div></div>'
         )
 
@@ -194,7 +203,7 @@ def _render_element_html(el: StudioElement, theme_primary: str) -> str:
         chart_svg = _render_svg_bar_chart(el.meta or {}, st.color)
         return (
             f'<div style="{pos_css}display:flex;flex-direction:column;">'
-            f'<div style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;color:#FFFFFF;">{html.escape(el.content)}</div>'
+            f'<div style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;color:{ink};">{html.escape(el.content)}</div>'
             f'<div style="flex:1;min-height:0;">{chart_svg}</div></div>'
         )
 
@@ -202,7 +211,7 @@ def _render_element_html(el: StudioElement, theme_primary: str) -> str:
         pie_svg = _render_svg_pie(el.meta or {}, donut=(el.type == "donut_chart"))
         return (
             f'<div style="{pos_css}display:flex;flex-direction:column;">'
-            f'<div style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;color:#FFFFFF;">{html.escape(el.content)}</div>'
+            f'<div style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;color:{ink};">{html.escape(el.content)}</div>'
             f'<div style="flex:1;min-height:0;">{pie_svg}</div></div>'
         )
 
@@ -210,7 +219,7 @@ def _render_element_html(el: StudioElement, theme_primary: str) -> str:
         m = el.meta or {}
         av = _inline_image_src(str(m.get("avatar_url") or ""))
         av_html = (
-            f'<img src="{av}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid {theme_primary};flex-shrink:0;" />'
+            f'<img src="{html.escape(av)}" style="width:52px;height:52px;border-radius:50%;object-fit:cover;border:2px solid {theme_primary};flex-shrink:0;" />'
             if av
             else f'<div style="width:52px;height:52px;border-radius:50%;background:{theme_primary};color:#141618;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">{html.escape(str(m.get("full_name", "F"))[:2].upper())}</div>'
         )
@@ -228,7 +237,7 @@ def _render_element_html(el: StudioElement, theme_primary: str) -> str:
         m = el.meta or {}
         av = _inline_image_src(str(m.get("avatar_url") or ""))
         av_html = (
-            f'<img src="{av}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid {theme_primary};flex-shrink:0;" />'
+            f'<img src="{html.escape(av)}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid {theme_primary};flex-shrink:0;" />'
             if av
             else ""
         )
@@ -274,7 +283,7 @@ def render_studio_document_html(doc: StudioDocument) -> str:
             bg_css = f"background:url('{src}') center/cover no-repeat;"
 
         els = "".join(
-            _render_element_html(el, doc.theme.primary_color)
+            _render_element_html(el, doc.theme.primary_color, doc.theme.text_color)
             for el in sorted(page.elements, key=lambda e: e.z_index)
         )
         pages_html.append(
@@ -302,20 +311,16 @@ def export_studio_document_to_pdf(doc: StudioDocument, job_id: str) -> tuple[str
         raise RuntimeError("Headless Chrome / Chromium not found on this machine.")
 
     html_content = render_studio_document_html(doc)
-    html_path = EXPORTS_DIR / f"{job_id}.html"
     pdf_path = EXPORTS_DIR / f"{job_id}.pdf"
-    html_path.write_text(html_content, encoding="utf-8")
-
-    cmd = [
-        chrome,
-        "--headless=new",
-        "--disable-gpu",
-        "--no-sandbox",
-        "--no-pdf-header-footer",
-        f"--print-to-pdf={pdf_path}",
-        html_path.as_uri(),
-    ]
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    with tempfile.TemporaryDirectory(prefix="annual-pdf-") as tmp:
+        html_path = Path(tmp) / "issue.html"
+        html_path.write_text(html_content, encoding="utf-8")
+        cmd = [
+            chrome, "--headless=new", "--disable-gpu", "--disable-background-networking",
+            f"--user-data-dir={tmp}/profile", "--no-pdf-header-footer",
+            f"--print-to-pdf={pdf_path}", html_path.as_uri(),
+        ]
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
     if result.returncode != 0 or not pdf_path.exists():
         raise RuntimeError(f"PDF export failed: {result.stderr[:300]}")
 

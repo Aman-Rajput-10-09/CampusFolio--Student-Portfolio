@@ -248,29 +248,6 @@ class PlannerAgent:
             }
         )
 
-        # HOD Message (uses real coordinator/HOD from faculty_groups if available)
-        hod_name = "Prof. Dr. Amandeep Verma"
-        hod_avatar = None
-        if faculty_groups:
-            first_group = faculty_groups[0]
-            if first_group.get("members"):
-                hod_name = first_group["members"][0]
-            hod_avatar = first_group.get("lead_avatar")
-        pages.append(
-            {
-                "id": _new_page_id(),
-                "type": "editorial_message",
-                "title": "From the Desk of the HOD",
-                "data": {
-                    "label": "Leadership Message",
-                    "author": hod_name,
-                    "role": f"Head of Department, {dept_label}",
-                    "image_url": hod_avatar,
-                    "body": editor_note,
-                },
-            }
-        )
-
         # Real Faculty Directory from PostgreSQL
         if faculty_groups:
             pages.append(
@@ -334,48 +311,6 @@ class PlannerAgent:
                     "type": "chart_stats",
                     "title": "Cohort Analytics & Insights",
                     "data": {**analytics, "stats": stats},
-                }
-            )
-
-        # Placement Statistics (Trend + Snapshot matching UIET PDF pages 25–26)
-        if include_placements:
-            pages.append(
-                {
-                    "id": _new_page_id(),
-                    "type": "placement_stats",
-                    "title": "Placement Statistics (2019–2025)",
-                    "data": {
-                        "mode": "trend",
-                        "packages_by_year": [
-                            {"year": "2019-20", "on_campus": 30, "off_campus": 42, "avg": 7},
-                            {"year": "2020-21", "on_campus": 30, "off_campus": 45, "avg": 7},
-                            {"year": "2021-22", "on_campus": 31, "off_campus": 50, "avg": 8},
-                            {"year": "2022-23", "on_campus": 38, "off_campus": 50, "avg": 9},
-                            {"year": "2023-24", "on_campus": 27, "off_campus": 45, "avg": 9},
-                            {"year": "2024-25", "on_campus": 24, "off_campus": 42, "avg": 9.14},
-                        ],
-                    },
-                }
-            )
-            pages.append(
-                {
-                    "id": _new_page_id(),
-                    "type": "placement_stats",
-                    "title": "Placement Statistics — Snapshot",
-                    "data": {
-                        "mode": "snapshot",
-                        "highest_package": "24.00 LPA",
-                        "avg_package": "9.14 LPA",
-                        "placement_percent": 67,
-                        "offers_pie": [
-                            {"name": "Male Offers", "value": 241},
-                            {"name": "Female Offers", "value": 60},
-                        ],
-                        "placed_pie": [
-                            {"name": "Male Placed", "value": 64},
-                            {"name": "Female Placed", "value": 12},
-                        ],
-                    },
                 }
             )
 

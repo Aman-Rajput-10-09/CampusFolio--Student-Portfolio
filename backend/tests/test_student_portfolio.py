@@ -49,6 +49,7 @@ async def test_student_can_read_and_update_own_portfolio(client, db_session):
         json={
             "department": "Computer Science",
             "year_of_study": 4,
+            "programme": "M.Tech",
             "cgpa": 9.15,
             "headline": "Full-stack & ML Engineer",
             "bio": "Building scalable FastAPI backends and RAG systems.",
@@ -59,6 +60,7 @@ async def test_student_can_read_and_update_own_portfolio(client, db_session):
     )
     assert update.status_code == 200
     body = update.json()
+    assert body["programme"] == "M.Tech"
     assert body["cgpa"] == 9.15
     assert "FastAPI" in body["skills"]
 

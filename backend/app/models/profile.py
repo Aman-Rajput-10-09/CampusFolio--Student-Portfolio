@@ -22,6 +22,7 @@ class StudentProfile(Base):
     )
     roll_number: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
     department: Mapped[str] = mapped_column(String(120), index=True, nullable=False)
+    programme: Mapped[str | None] = mapped_column(String(32), nullable=True)
     year_of_study: Mapped[int] = mapped_column(Integer, index=True, nullable=False, default=1)
     cgpa: Mapped[float | None] = mapped_column(Float, nullable=True, index=True)
     headline: Mapped[str] = mapped_column(String(200), default="", nullable=False)
@@ -91,6 +92,7 @@ class Project(Base):
     tech_stack: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     repo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     live_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    shared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
@@ -113,6 +115,7 @@ class Achievement(Base):
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
     achieved_on: Mapped[str | None] = mapped_column(String(32), nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    shared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )

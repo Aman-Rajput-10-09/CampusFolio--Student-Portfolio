@@ -54,12 +54,12 @@ class NewsletterCreateRequest(BaseModel):
     editor_note: str = Field(default="", max_length=3000)
     selected_student_ids: list[str] | None = None
     students_per_page: int = Field(default=2, ge=1, le=6)
-    top_n: int | None = Field(default=6, ge=1, le=100)
+    top_n: int | None = Field(default=None, ge=1, le=100)
     include_charts: bool = True
-    include_spotlight: bool = True
+    include_spotlight: bool = False
     include_faculty: bool = True
     include_publications: bool = True
-    include_placements: bool = True
+    include_placements: bool = False
 
     @model_validator(mode="after")
     def validate_scope(self) -> "NewsletterCreateRequest":

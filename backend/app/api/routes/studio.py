@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
@@ -31,8 +32,12 @@ from app.schemas.studio import (
     StudioTemplateOut,
     StudioValidationOut,
 )
+from app.services.submissions import approved_stories
+from app.services.section_catalog import CATALOG
 from app.services.pdf_export_service import export_studio_document_to_pdf
+from app.services.annual_issue import ACHIEVEMENT_SECTIONS, collect_stories, review_version, section_templates
 from app.services.studio_agents import (
+    annual_sources,
     DesignValidationAgent,
     apply_studio_operations,
     convert_legacy_newsletter_to_studio,
@@ -134,13 +139,19 @@ async def list_themes(_: User = Depends(require_roles(UserRole.ADMIN))) -> list[
 
 @router.get("/templates", response_model=list[StudioTemplateOut])
 async def list_templates(
+    edition_id: str | None = None,
     _: User = Depends(require_roles(UserRole.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> list[StudioTemplateOut]:
     custom = (
         await db.execute(select(NewsletterTemplate).order_by(NewsletterTemplate.created_at.desc()))
     ).scalars().all()
-    out = [StudioTemplateOut.model_validate(t) for t in get_system_templates()]
+    theme, department, year = get_theme("campus"), "Information Technology", "Annual edition"
+    if edition_id:
+        edition = await _get_edition(db, edition_id)
+        theme, department, year = get_theme(edition.theme), edition.department or "UIET", edition.academic_year
+    out = [StudioTemplateOut.model_validate(t) for t in section_templates(theme, department, year)]
+    out.extend(StudioTemplateOut.model_validate(t) for t in get_system_templates())
     out.extend([StudioTemplateOut.model_validate(c) for c in custom])
     return out
 
@@ -184,6 +195,30 @@ async def list_editions(
     return [_to_summary_out(n) for n in rows]
 
 
+@router.get("/coverage")
+async def coverage(
+    department: str,
+    academic_year: str = "",
+    academic_places: int = Query(default=3, ge=0, le=50),
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+):
+    students, faculty = await annual_sources(db, department)
+    entries = await approved_stories(db, department, academic_year)
+    sections = collect_stories(students, faculty, academic_places, submissions=entries)
+    return {
+        "catalog": CATALOG,
+        "approved_count": len(entries),
+        "version": review_version(sections),
+        "topics": ACHIEVEMENT_SECTIONS,
+        "skipped_projects": sum(len(student["projects"]) for student in students)
+                            - len(sections.get("Project showcase", [])),
+        "students": len(students), "faculty": len(faculty),
+        "missing_cgpa": sum(s["cgpa"] is None for s in students),
+        "sections": sections,
+    }
+
+
 @router.post("/editions", response_model=StudioEditionOut, status_code=status.HTTP_201_CREATED)
 async def create_edition(
     payload: StudioEditionCreate,
@@ -200,7 +235,14 @@ async def create_edition(
             department=payload.department.strip(),
             theme_key=payload.theme_key,
             prompt=payload.prompt,
-            top_n=payload.top_n,
+            academic_places=payload.academic_places,
+            omitted_sections=payload.omitted_sections,
+            contributions=payload.contributions,
+            featured=payload.featured,
+            excluded=payload.excluded,
+            approved=payload.approved,
+            reviewed_version=payload.reviewed_version,
+            assignments=payload.assignments,
         )
     else:
         doc = StudioDocument(
@@ -471,20 +513,18 @@ async def archive_edition(
     return _to_edition_out(n)
 
 
-async def _run_pdf_job(job_id: str, edition_id: str) -> None:
+async def _run_pdf_job(job_id: str, doc: StudioDocument) -> None:
     async with AsyncSessionLocal() as db:
         job = (
             await db.execute(select(NewsletterExportJob).where(NewsletterExportJob.id == job_id))
         ).scalar_one_or_none()
-        n = (await db.execute(select(Newsletter).where(Newsletter.id == edition_id))).scalar_one_or_none()
-        if job is None or n is None:
+        if job is None:
             return
         job.status = "running"
         job.progress = 25
         await db.commit()
         try:
-            doc = _ensure_studio_doc(n)
-            pdf_url, page_count = export_studio_document_to_pdf(doc, job_id)
+            pdf_url, page_count = await asyncio.to_thread(export_studio_document_to_pdf, doc, job_id)
             job.status = "completed"
             job.progress = 100
             job.pdf_url = pdf_url
@@ -516,7 +556,7 @@ async def trigger_pdf_export(
     db.add(job)
     await db.commit()
     await db.refresh(job)
-    background_tasks.add_task(_run_pdf_job, job.id, n.id)
+    background_tasks.add_task(_run_pdf_job, job.id, doc)
     return StudioExportJobOut.model_validate(job)
 
 

@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,6 +24,7 @@ def serialize_portfolio(profile: StudentProfile) -> StudentPortfolioOut:
         email=profile.user.email,
         roll_number=profile.roll_number,
         department=profile.department,
+        programme=profile.programme,
         year_of_study=profile.year_of_study,
         cgpa=profile.cgpa,
         headline=profile.headline,
@@ -94,6 +97,7 @@ async def add_student_project(
     project = Project(
         student_profile_id=profile.id,
         title=payload.title.strip(),
+        shared_at=datetime.now(timezone.utc) if payload.share_on_feed else None,
         description=payload.description.strip(),
         tech_stack=[t.strip() for t in payload.tech_stack if t.strip()],
         repo_url=payload.repo_url,
@@ -137,6 +141,7 @@ async def add_student_achievement(
     achievement = Achievement(
         student_profile_id=profile.id,
         title=payload.title.strip(),
+        shared_at=datetime.now(timezone.utc) if payload.share_on_feed else None,
         category=payload.category.strip(),
         issuer=payload.issuer.strip(),
         description=payload.description.strip(),

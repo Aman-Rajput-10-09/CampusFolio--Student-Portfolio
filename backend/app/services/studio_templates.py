@@ -11,6 +11,11 @@ from app.schemas.studio import (
 )
 
 THEMES: dict[str, StudioTheme] = {
+    "campus": StudioTheme(
+        name="Campus Print", key="campus", primary_color="#193BA2", secondary_color="#D83C24",
+        background_color="#FFF8E9", surface_color="#F0EADA", text_color="#142346",
+        muted_text_color="#434D65", heading_font="Georgia", body_font="Arial",
+    ),
     "uiet_dark": StudioTheme(
         name="UIET Dark",
         key="uiet_dark",
@@ -125,6 +130,32 @@ def _footer_el(theme: StudioTheme, dept: str = "Information Technology") -> list
     ]
 
 
+def campus_cover(title, year, department, subtitle, theme):
+    page = StudioPage(title="Cover Page", template_key="cover", show_in_toc=False,
+                      background=PageBackground(color=theme.background_color))
+
+    def place(kind, x, y, w, h, text="", size=11, color=None, fill="transparent", weight=700):
+        page.elements.append(StudioElement(
+            type=kind, position=Position(x=x/794, y=y/1123), size=Size(width=w/794, height=h/1123),
+            content=text, z_index=0 if kind == "shape" else 2,
+            style=ElementStyle(font_family=theme.heading_font if kind == "heading" else theme.body_font,
+                               font_size=size, font_weight=weight, line_height=1.05,
+                               color=color or theme.text_color, background_color=fill, object_fit="contain"
+                               if "logo" in text else "cover")))
+
+    place("image", 42, 30, 88, 75, "/assets/uiet-logo.png")
+    place("text", 152, 42, 590, 21, "UIET     /     PANJAB UNIVERSITY     /     CHANDIGARH", 11, theme.primary_color)
+    place("text", 152, 72, 590, 37, department.upper(), 10 if len(department) < 65 else 8)
+    place("shape", 44, 116, 706, 4, fill=theme.secondary_color)
+    place("heading", 39, 145, 718, 228, title, min(62, max(18, 370 / max(1, len(title)) ** 0.6)), theme.primary_color)
+    place("image", 0, 385, 794, 530, "/assets/campus-print.png")
+    place("shape", 0, 915, 794, 208, fill=theme.primary_color)
+    place("text", 44, 948, 705, 48, "ANNUAL EDITION     /     " + year, 16 if len(year) < 16 else 12, theme.background_color)
+    place("text", 44, 1010, 705, 95, subtitle or "Department of " + department,
+          13 if len(subtitle) < 180 else 9, theme.background_color, weight=400)
+    return page
+
+
 def build_cover_page(
     title: str,
     academic_year: str,
@@ -132,6 +163,8 @@ def build_cover_page(
     subtitle: str,
     theme: StudioTheme,
 ) -> StudioPage:
+    if theme.key == "campus":
+        return campus_cover(title, academic_year, department, subtitle, theme)
     return StudioPage(
         id=_uid(),
         title="Cover Page",

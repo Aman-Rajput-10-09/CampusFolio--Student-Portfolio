@@ -1,9 +1,11 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class ProjectCreate(BaseModel):
+    share_on_feed: bool = False
     title: str = Field(..., min_length=2, max_length=200)
     description: str = Field(default="", max_length=3000)
     tech_stack: list[str] = Field(default_factory=list)
@@ -20,10 +22,12 @@ class ProjectOut(BaseModel):
     tech_stack: list[str]
     repo_url: str | None = None
     live_url: str | None = None
+    shared_at: datetime | None = None
     created_at: datetime
 
 
 class AchievementCreate(BaseModel):
+    share_on_feed: bool = False
     title: str = Field(..., min_length=2, max_length=200)
     category: str = Field(default="award", max_length=80)
     issuer: str = Field(default="", max_length=150)
@@ -42,10 +46,15 @@ class AchievementOut(BaseModel):
     description: str
     achieved_on: str | None = None
     image_url: str | None = None
+    shared_at: datetime | None = None
     created_at: datetime
 
 
+Programme = Literal["B.E.", "B.Tech", "M.E.", "M.Tech", "PhD", "Other"]
+
+
 class StudentProfileUpdate(BaseModel):
+    programme: Programme | None = None
     department: str | None = Field(default=None, min_length=2, max_length=120)
     year_of_study: int | None = Field(default=None, ge=1, le=6)
     cgpa: float | None = Field(default=None, ge=0.0, le=10.0)
@@ -60,6 +69,7 @@ class StudentProfileUpdate(BaseModel):
 
 
 class StudentPortfolioOut(BaseModel):
+    programme: Programme | None = None
     id: str
     user_id: str
     full_name: str

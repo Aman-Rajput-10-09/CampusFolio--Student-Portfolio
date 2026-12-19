@@ -2,6 +2,7 @@ from pydantic import BaseModel, Field
 
 
 class StudentSummaryOut(BaseModel):
+    avatar_url: str | None = None
     student_id: str
     profile_id: str
     full_name: str

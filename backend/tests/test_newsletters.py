@@ -57,6 +57,7 @@ async def _setup_admin_and_cohort(client, db_session):
         headers={"Authorization": f"Bearer {s1_tok}"},
         json={
             "title": "NeuroSearch RAG",
+            "repo_url": "https://github.com/demo/neurosearch",
             "description": "Fast academic retrieval engine for university labs.",
             "tech_stack": ["FastAPI", "PostgreSQL", "PyTorch"],
         },
@@ -153,7 +154,8 @@ async def test_admin_can_create_college_and_department_newsletters(client, db_se
     college = college_res.json()
     assert college["scope"] == "college"
     assert college["snapshot"]["stats"]["student_count"] == 2
-    assert college["snapshot"]["stats"]["project_count"] == 2
+    assert college["snapshot"]["stats"]["project_count"] == 1  # Only one linked project
+    assert "Smart Grid Sensor Mesh" not in str(college["pages"])
     assert len(college["snapshot"]["departments"]) == 2
 
     # Department-wise newsletter

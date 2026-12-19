@@ -80,6 +80,7 @@ async def search_students(
             student_id=p.user_id,
             profile_id=p.id,
             full_name=p.user.full_name,
+            avatar_url=p.avatar_url,
             email=p.user.email,
             roll_number=p.roll_number,
             department=p.department,
