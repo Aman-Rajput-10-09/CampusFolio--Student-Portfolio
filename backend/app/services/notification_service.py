@@ -29,14 +29,29 @@ class NotificationBroker:
     """Lightweight async pub/sub hub for SSE listeners."""
 
     def __init__(self) -> None:
-        self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any]]]] = {}
+        self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any] | None]]] = {}
+        self.shutting_down: bool = False
 
-    def subscribe(self, user_id: str) -> asyncio.Queue[dict[str, Any]]:
-        queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=50)
+    def reset(self) -> None:
+        self.shutting_down = False
+
+    def shutdown(self) -> None:
+        """Wake and terminate all open SSE streams so uvicorn --reload never hangs."""
+        self.shutting_down = True
+        for queues in list(self._subscribers.values()):
+            for q in list(queues):
+                try:
+                    q.put_nowait(None)
+                except asyncio.QueueFull:
+                    pass
+        self._subscribers.clear()
+
+    def subscribe(self, user_id: str) -> asyncio.Queue[dict[str, Any] | None]:
+        queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue(maxsize=50)
         self._subscribers.setdefault(user_id, set()).add(queue)
         return queue
 
-    def unsubscribe(self, user_id: str, queue: asyncio.Queue[dict[str, Any]]) -> None:
+    def unsubscribe(self, user_id: str, queue: asyncio.Queue[dict[str, Any] | None]) -> None:
         conns = self._subscribers.get(user_id)
         if not conns:
             return

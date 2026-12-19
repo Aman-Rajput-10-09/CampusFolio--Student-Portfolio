@@ -71,16 +71,18 @@ async def stream_notifications(
     async def event_generator():
         try:
             yield ": connected\n\n"
-            while True:
+            while not broker.shutting_down:
                 if await request.is_disconnected():
                     break
                 try:
-                    item = await asyncio.wait_for(queue.get(), timeout=25.0)
+                    item = await asyncio.wait_for(queue.get(), timeout=15.0)
+                    if item is None:
+                        break
                     yield f"data: {json.dumps(item)}\n\n"
                 except asyncio.TimeoutError:
                     yield ": keepalive\n\n"
         finally:
-            broker.unsubscribe(user.id, queue)
+            broker.unsubscribe(user_id, queue)
 
     return StreamingResponse(
         event_generator(),
