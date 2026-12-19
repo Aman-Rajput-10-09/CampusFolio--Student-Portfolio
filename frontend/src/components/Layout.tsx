@@ -1,4 +1,4 @@
-import { Bot, GraduationCap, LogOut, Search, ShieldCheck, UserCircle } from "lucide-react";
+import { Bot, GraduationCap, LogOut, Newspaper, Search, ShieldCheck, UserCircle } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -14,7 +14,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const navItems =
     user?.role === "admin"
-      ? [{ to: "/admin", label: "Verifications & Users", icon: ShieldCheck }]
+      ? [
+          { to: "/admin", label: "Verifications & Users", icon: ShieldCheck },
+          { to: "/admin/newsletters", label: "Annual Newsletter", icon: Newspaper },
+        ]
       : user?.role === "faculty"
         ? [
             { to: "/faculty", label: "Student Directory", icon: Search },

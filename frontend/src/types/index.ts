@@ -102,3 +102,104 @@ export interface RagQueryResponse {
   answer: string;
   results: RagStudentMatch[];
 }
+
+export interface NewsletterStudentOption {
+  student_id: string;
+  full_name: string;
+  email: string;
+  roll_number: string;
+  department: string;
+  year_of_study: number;
+  cgpa?: number | null;
+  headline: string;
+  skills: string[];
+  project_count: number;
+  achievement_count: number;
+}
+
+export interface NewsletterOptions {
+  departments: string[];
+  total_active_students: number;
+  students: NewsletterStudentOption[];
+}
+
+export interface NewsletterSnapshotStudent {
+  student_id: string;
+  full_name: string;
+  email: string;
+  roll_number: string;
+  department: string;
+  year_of_study: number;
+  cgpa?: number | null;
+  headline: string;
+  bio: string;
+  resume_summary: string;
+  skills: string[];
+  github_url?: string | null;
+  linkedin_url?: string | null;
+  projects: {
+    id: string;
+    title: string;
+    description: string;
+    tech_stack: string[];
+    repo_url?: string | null;
+    live_url?: string | null;
+  }[];
+  achievements: {
+    id: string;
+    title: string;
+    category: string;
+    issuer: string;
+    description: string;
+    achieved_on?: string | null;
+  }[];
+}
+
+export interface NewsletterDepartmentSection {
+  name: string;
+  student_count: number;
+  project_count: number;
+  achievement_count: number;
+  students: NewsletterSnapshotStudent[];
+}
+
+export interface NewsletterSnapshot {
+  stats: {
+    student_count: number;
+    department_count: number;
+    project_count: number;
+    achievement_count: number;
+    avg_cgpa?: number | null;
+    top_skills: string[];
+  };
+  spotlight?: NewsletterSnapshotStudent | null;
+  departments: NewsletterDepartmentSection[];
+}
+
+export interface NewsletterSummary {
+  id: string;
+  title: string;
+  subtitle: string;
+  academic_year: string;
+  scope: "college" | "department";
+  department?: string | null;
+  theme: "editorial" | "modern" | "classic";
+  student_count: number;
+  project_count: number;
+  achievement_count: number;
+  created_at: string;
+}
+
+export interface NewsletterDetail {
+  id: string;
+  title: string;
+  subtitle: string;
+  academic_year: string;
+  scope: "college" | "department";
+  department?: string | null;
+  theme: "editorial" | "modern" | "classic";
+  editor_note: string;
+  selected_student_ids: string[];
+  snapshot: NewsletterSnapshot;
+  created_at: string;
+}
