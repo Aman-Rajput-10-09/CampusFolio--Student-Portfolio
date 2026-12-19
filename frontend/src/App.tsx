@@ -3,6 +3,8 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
 import { AdminDashboard } from "./pages/AdminDashboard";
 import { AdminNewsletterPage } from "./pages/AdminNewsletterPage";
+import { NewsletterEditionsPage } from "./pages/NewsletterEditionsPage";
+import { NewsletterStudioPage } from "./pages/NewsletterStudioPage";
 import { FacultyDashboard } from "./pages/FacultyDashboard";
 import { FacultyRagBot } from "./pages/FacultyRagBot";
 import { LandingPage } from "./pages/LandingPage";
@@ -28,6 +30,22 @@ export function App() {
           />
           <Route
             path="/admin/newsletters"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <NewsletterEditionsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/newsletters/studio/:id"
+            element={
+              <ProtectedRoute allowedRoles={["admin"]}>
+                <NewsletterStudioPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/newsletters/wizard"
             element={
               <ProtectedRoute allowedRoles={["admin"]}>
                 <AdminNewsletterPage />
