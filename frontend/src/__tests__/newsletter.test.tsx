@@ -10,14 +10,14 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("AdminNewsletterPage (Dynamic Pipeline)", () => {
-  it("generates dynamic multi-page issue with charts, TOC, and page manager", async () => {
+describe("AdminNewsletterPage (4-Step Wizard)", () => {
+  it("walks step-by-step through Basics, Students, Extras, and Preview", async () => {
     const mockStudent = {
       student_id: "s1",
       full_name: "Maya Lin",
       email: "maya@univ.edu",
       roll_number: "CS-501",
-      department: "Computer Science",
+      department: "Information Technology",
       year_of_study: 4,
       cgpa: 9.6,
       headline: "AI Researcher",
@@ -54,7 +54,7 @@ describe("AdminNewsletterPage (Dynamic Pipeline)", () => {
       if (url.includes("/admin/newsletters/options")) {
         return new Response(
           JSON.stringify({
-            departments: ["Computer Science"],
+            departments: ["Information Technology"],
             total_active_students: 1,
             students: [mockStudent],
           }),
@@ -65,11 +65,11 @@ describe("AdminNewsletterPage (Dynamic Pipeline)", () => {
         return new Response(
           JSON.stringify({
             id: "n1",
-            title: "Annual Chronicle 2025–2026",
+            title: "I.T. Annual Newsletter",
             subtitle: "Celebrating excellence",
             academic_year: "2025-2026",
-            scope: "college",
-            department: null,
+            scope: "department",
+            department: "Information Technology",
             theme: "uiet_dark",
             editor_note: "An inspiring year.",
             selected_student_ids: ["s1"],
@@ -92,7 +92,7 @@ describe("AdminNewsletterPage (Dynamic Pipeline)", () => {
                 order: 1,
                 page_number: 0,
                 type: "cover",
-                title: "Annual Chronicle 2025–2026",
+                title: "I.T. Annual Newsletter",
                 data: { subtitle: "Celebrating excellence" },
               },
               {
@@ -115,9 +115,9 @@ describe("AdminNewsletterPage (Dynamic Pipeline)", () => {
                 type: "chart_stats",
                 title: "Cohort Analytics & Insights",
                 data: {
-                  dept_pie: [{ name: "Computer Science", value: 1 }],
+                  dept_pie: [{ name: "Information Technology", value: 1 }],
                   cgpa_pie: [{ name: "9.0+", value: 1 }],
-                  dept_bar: [{ name: "Computer Science", projects: 1, honors: 1 }],
+                  dept_bar: [{ name: "Information Technology", projects: 1, honors: 1 }],
                   skills_bar: [{ name: "PyTorch", count: 1 }],
                 },
               },
@@ -129,14 +129,6 @@ describe("AdminNewsletterPage (Dynamic Pipeline)", () => {
                 title: "Student Spotlight",
                 data: { student: fullStudent },
               },
-              {
-                id: "p5",
-                order: 5,
-                page_number: 3,
-                type: "achievement_page",
-                title: "Computer Science",
-                data: { department: "Computer Science", student_offset: 0, students: [fullStudent] },
-              },
             ],
           }),
           { status: 201, headers: { "Content-Type": "application/json" } }
@@ -145,8 +137,8 @@ describe("AdminNewsletterPage (Dynamic Pipeline)", () => {
       if (url.endsWith("/admin/newsletters")) {
         return new Response(JSON.stringify([]), {
           status: 200,
-          headers: { "Content-Type": "application/json" },
-        });
+          headers: { "Content-Type": "application/json" } },
+        );
       }
       return new Response(JSON.stringify({}), { status: 200 });
     });
@@ -160,16 +152,27 @@ describe("AdminNewsletterPage (Dynamic Pipeline)", () => {
       </MemoryRouter>
     );
 
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: /1-click create i\.t\. newsletter/i })).toBeInTheDocument();
-    });
+    // Step 1: Basics
+    expect(screen.getByText(/step 1: set up your edition/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /next: pick students/i }));
 
-    await user.click(screen.getByRole("button", { name: /1-click create i\.t\. newsletter/i }));
+    // Step 2: Pick Students
     await waitFor(() => {
-      expect(screen.getAllByText(/contents\./i).length).toBeGreaterThanOrEqual(2);
-      expect(screen.getAllByText(/cohort analytics & insights/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/step 2: which i\.t\. students/i)).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole("button", { name: /next: add extras/i }));
+
+    // Step 3: Extras -> Generate
+    await waitFor(() => {
+      expect(screen.getByText(/step 3: optional messages/i)).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole("button", { name: /generate newsletter/i }));
+
+    // Step 4: Preview & Save PDF
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /save as pdf \/ print/i })).toBeInTheDocument();
+      expect(screen.getByText(/contents\./i)).toBeInTheDocument();
       expect(screen.getAllByText(/national ai hackathon winner/i).length).toBeGreaterThanOrEqual(1);
-      expect(screen.getByText(/\+ add custom page/i)).toBeInTheDocument();
     });
   });
 });

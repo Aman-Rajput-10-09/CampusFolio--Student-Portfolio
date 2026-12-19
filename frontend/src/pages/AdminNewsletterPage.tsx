@@ -1,9 +1,14 @@
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
+  BarChart3,
   Bot,
   Check,
+  CheckCircle2,
   Download,
+  FolderOpen,
   ImagePlus,
   Layers,
   Newspaper,
@@ -12,7 +17,7 @@ import {
   Send,
   Sparkles,
   Trash2,
-  Wand2,
+  Users,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Layout } from "../components/Layout";
@@ -32,39 +37,92 @@ import type {
 
 const DEFAULT_BRANCH = "Information Technology";
 
+const STEPS = [
+  { id: 1, title: "Basics", desc: "Title, year & theme" },
+  { id: 2, title: "Pick Students", desc: "All or AI-selected" },
+  { id: 3, title: "Extras", desc: "HOD note & photos" },
+  { id: 4, title: "Preview & PDF", desc: "Review & export" },
+] as const;
+
+const THEME_CARDS: {
+  id: NewsletterTheme;
+  name: string;
+  desc: string;
+  bg: string;
+  accent: string;
+}[] = [
+  {
+    id: "uiet_dark",
+    name: "UIET Dark",
+    desc: "Charcoal & Ice Cyan (PDF Match)",
+    bg: "#141618",
+    accent: "#c9f0f3",
+  },
+  {
+    id: "editorial",
+    name: "Editorial Navy",
+    desc: "Deep Navy & Warm Gold",
+    bg: "#0f1e36",
+    accent: "#fde68a",
+  },
+  {
+    id: "modern",
+    name: "Modern Slate",
+    desc: "Slate & Indigo Accent",
+    bg: "#0f172a",
+    accent: "#a5b4fc",
+  },
+  {
+    id: "classic",
+    name: "Classic Forest",
+    desc: "Forest Green & Gold",
+    bg: "#11281e",
+    accent: "#fef08a",
+  },
+];
+
+interface QueuedExtraPage {
+  localId: string;
+  type: "editorial_message" | "event_gallery";
+  title: string;
+  data: Record<string, any>;
+}
+
 export function AdminNewsletterPage() {
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [showArchive, setShowArchive] = useState(false);
+  const [showPageOrder, setShowPageOrder] = useState(false);
+
   const [options, setOptions] = useState<NewsletterOptions | null>(null);
   const [archive, setArchive] = useState<NewsletterSummary[]>([]);
   const [activeNewsletter, setActiveNewsletter] = useState<NewsletterDetail | null>(null);
-  const [activeTab, setActiveTab] = useState<"setup" | "pages" | "archive">("setup");
 
-  // Simplified IT-first builder state
+  // Step 1: Basics
   const [title, setTitle] = useState("I.T. Annual Newsletter");
   const [subtitle, setSubtitle] = useState(
-    "Celebrating innovation, research, hackathons, and achievements across the Department of Information Technology."
+    "Celebrating innovation, research, hackathons, and student achievements across the Department of Information Technology."
   );
   const [academicYear, setAcademicYear] = useState("2025-2026");
-  const [department, setDepartment] = useState(DEFAULT_BRANCH);
   const [theme, setTheme] = useState<NewsletterTheme>("uiet_dark");
-  const [editorNote, setEditorNote] = useState("");
   const [studentsPerPage, setStudentsPerPage] = useState(2);
   const [includeCharts, setIncludeCharts] = useState(true);
   const [includeSpotlight, setIncludeSpotlight] = useState(true);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [useCurated, setUseCurated] = useState(false);
 
-  // AI Bot selector state
+  // Step 2: Students
+  const [studentMode, setStudentMode] = useState<"all" | "pick">("all");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [aiQuery, setAiQuery] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState<RagQueryResponse | null>(null);
 
-  // Add Page / Media Upload state
-  const [addPageType, setAddPageType] = useState<"editorial_message" | "event_gallery">(
+  // Step 3: Extras (Optional)
+  const [editorNote, setEditorNote] = useState("");
+  const [queuedPages, setQueuedPages] = useState<QueuedExtraPage[]>([]);
+  const [extraType, setExtraType] = useState<"editorial_message" | "event_gallery">(
     "editorial_message"
   );
-  const [newPageTitle, setNewPageTitle] = useState("");
+  const [extraTitle, setExtraTitle] = useState("");
   const [msgAuthor, setMsgAuthor] = useState("");
-  const [msgRole, setMsgRole] = useState("Head of Department, I.T.");
   const [msgBody, setMsgBody] = useState("");
   const [eventDate, setEventDate] = useState("");
   const [eventDesc, setEventDesc] = useState("");
@@ -74,73 +132,28 @@ export function AdminNewsletterPage() {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadStudio = useCallback(async () => {
+  const loadData = useCallback(async () => {
     const [optRes, archRes] = await Promise.all([
       apiRequest<NewsletterOptions>("/admin/newsletters/options"),
       apiRequest<NewsletterSummary[]>("/admin/newsletters"),
     ]);
     setOptions(optRes);
     setArchive(archRes);
-    if (archRes.length > 0 && !activeNewsletter) {
-      const detail = await apiRequest<NewsletterDetail>(`/admin/newsletters/${archRes[0].id}`);
-      setActiveNewsletter(detail);
-    }
-  }, [activeNewsletter]);
+  }, []);
 
   useEffect(() => {
-    loadStudio();
-  }, [loadStudio]);
+    loadData();
+  }, [loadData]);
 
   const branchStudents = useMemo(() => {
     if (!options) return [];
-    return options.students.filter((s) => s.department === department);
-  }, [options, department]);
+    const itOnly = options.students.filter((s) => s.department === DEFAULT_BRANCH);
+    return itOnly.length > 0 ? itOnly : options.students;
+  }, [options]);
 
   const toggleStudent = (id: string) => {
-    setUseCurated(true);
+    setStudentMode("pick");
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
-
-  const runGenerate = async (curatedOverride?: string[] | null) => {
-    setError(null);
-    setGenerating(true);
-    try {
-      const finalCurated =
-        curatedOverride !== undefined
-          ? curatedOverride
-          : useCurated && selectedIds.length > 0
-            ? selectedIds
-            : null;
-      const created = await apiRequest<NewsletterDetail>("/admin/newsletters", {
-        method: "POST",
-        body: JSON.stringify({
-          title,
-          subtitle,
-          academic_year: academicYear,
-          scope: "department",
-          department,
-          theme,
-          editor_note: editorNote,
-          selected_student_ids: finalCurated,
-          students_per_page: Number(studentsPerPage),
-          include_charts: includeCharts,
-          include_spotlight: includeSpotlight,
-        }),
-      });
-      setActiveNewsletter(created);
-      const archRes = await apiRequest<NewsletterSummary[]>("/admin/newsletters");
-      setArchive(archRes);
-      setActiveTab("pages");
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not generate newsletter.");
-    } finally {
-      setGenerating(false);
-    }
-  };
-
-  const handleGenerate = (e: React.FormEvent) => {
-    e.preventDefault();
-    runGenerate();
   };
 
   const handleAiSuggest = async (e: React.FormEvent) => {
@@ -154,7 +167,7 @@ export function AdminNewsletterPage() {
         body: JSON.stringify({
           query: aiQuery.trim(),
           top_k: 8,
-          department,
+          department: DEFAULT_BRANCH,
         }),
       });
       setAiResult(res);
@@ -167,7 +180,7 @@ export function AdminNewsletterPage() {
 
   const addAllSuggested = () => {
     if (!aiResult) return;
-    setUseCurated(true);
+    setStudentMode("pick");
     setSelectedIds((prev) => {
       const set = new Set(prev);
       aiResult.results.forEach((r) => set.add(r.student_id));
@@ -202,26 +215,66 @@ export function AdminNewsletterPage() {
     }
   };
 
-  const handleAddCustomPage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeNewsletter || !newPageTitle.trim()) return;
+  const handleQueueExtraPage = () => {
+    if (!extraTitle.trim()) return;
     const data =
-      addPageType === "editorial_message"
-        ? { author: msgAuthor || "Dr. HOD, I.T.", role: msgRole, body: msgBody }
+      extraType === "editorial_message"
+        ? { author: msgAuthor || "Dr. HOD, I.T.", role: "Head of Department, I.T.", body: msgBody }
         : { date: eventDate, description: eventDesc, images: uploadedImages };
-
-    const updated = await apiRequest<NewsletterDetail>(
-      `/admin/newsletters/${activeNewsletter.id}/pages`,
-      {
-        method: "POST",
-        body: JSON.stringify({ type: addPageType, title: newPageTitle.trim(), data }),
-      }
-    );
-    setActiveNewsletter(updated);
-    setNewPageTitle("");
+    setQueuedPages((prev) => [
+      ...prev,
+      { localId: crypto.randomUUID(), type: extraType, title: extraTitle.trim(), data },
+    ]);
+    setExtraTitle("");
+    setMsgAuthor("");
     setMsgBody("");
+    setEventDate("");
     setEventDesc("");
     setUploadedImages([]);
+  };
+
+  const handleGenerate = async () => {
+    setError(null);
+    setGenerating(true);
+    try {
+      const useCurated = studentMode === "pick" && selectedIds.length > 0;
+      let created = await apiRequest<NewsletterDetail>("/admin/newsletters", {
+        method: "POST",
+        body: JSON.stringify({
+          title,
+          subtitle,
+          academic_year: academicYear,
+          scope: "department",
+          department: DEFAULT_BRANCH,
+          theme,
+          editor_note: editorNote,
+          selected_student_ids: useCurated ? selectedIds : null,
+          students_per_page: studentsPerPage,
+          include_charts: includeCharts,
+          include_spotlight: includeSpotlight,
+        }),
+      });
+
+      // Attach any queued extra pages (HOD message, Event galleries)
+      for (const qp of queuedPages) {
+        created = await apiRequest<NewsletterDetail>(
+          `/admin/newsletters/${created.id}/pages`,
+          {
+            method: "POST",
+            body: JSON.stringify({ type: qp.type, title: qp.title, data: qp.data }),
+          }
+        );
+      }
+
+      setActiveNewsletter(created);
+      const archRes = await apiRequest<NewsletterSummary[]>("/admin/newsletters");
+      setArchive(archRes);
+      setStep(4);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not generate newsletter.");
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const handleMovePage = async (index: number, delta: -1 | 1) => {
@@ -249,12 +302,13 @@ export function AdminNewsletterPage() {
   const openSaved = async (id: string) => {
     const detail = await apiRequest<NewsletterDetail>(`/admin/newsletters/${id}`);
     setActiveNewsletter(detail);
+    setShowArchive(false);
+    setStep(4);
   };
 
   const deleteSaved = async (id: string) => {
     await apiRequest(`/admin/newsletters/${id}`, { method: "DELETE" });
-    const archRes = await apiRequest<NewsletterSummary[]>("/admin/newsletters");
-    setArchive(archRes);
+    setArchive(await apiRequest<NewsletterSummary[]>("/admin/newsletters"));
     if (activeNewsletter?.id === id) setActiveNewsletter(null);
   };
 
@@ -272,522 +326,631 @@ export function AdminNewsletterPage() {
 
   return (
     <Layout>
-      {/* Simple, Clean Top Hero Bar with 1-Click Create */}
-      <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {/* Clean Header */}
+      <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-800 ring-1 ring-cyan-600/20">
             <Newspaper className="h-3.5 w-3.5" /> Department of Information Technology
           </div>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
-            I.T. Newsletter Studio
+            Create I.T. Annual Newsletter
           </h1>
-          <p className="mt-0.5 text-sm text-slate-600">
-            {branchStudents.length} active I.T. students ready • Generate a complete A4 issue with
-            charts &amp; spotlight in one click.
-          </p>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            disabled={generating}
-            onClick={() => runGenerate(null)}
-            className="btn-primary !px-5 !py-2.5 shadow"
-          >
-            <Wand2 className="h-4 w-4" />
-            {generating ? "Creating..." : "1-Click Create I.T. Newsletter"}
-          </button>
-          {activeNewsletter && (
-            <>
-              <button onClick={handleDownloadHtml} className="btn-secondary">
-                <Download className="h-4 w-4" />
-                HTML
-              </button>
-              <button onClick={() => window.print()} className="btn-secondary">
-                <Printer className="h-4 w-4" />
-                Save PDF
-              </button>
-            </>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => setShowArchive((v) => !v)}
+          className="btn-secondary"
+        >
+          <FolderOpen className="h-4 w-4" />
+          Saved Editions ({archive.length})
+        </button>
       </div>
 
+      {/* Collapsible Saved Editions Drawer */}
+      {showArchive && (
+        <div className="no-print card mb-6 p-5">
+          <h2 className="mb-3 text-sm font-bold text-slate-900">Saved Newsletters</h2>
+          {archive.length === 0 ? (
+            <p className="text-xs text-slate-500">No saved editions yet.</p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {archive.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs"
+                >
+                  <button
+                    type="button"
+                    onClick={() => openSaved(item.id)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <div className="truncate font-semibold text-slate-900">{item.title}</div>
+                    <div className="text-slate-500">
+                      {item.academic_year} • {item.page_count || "—"} pages • {item.student_count}{" "}
+                      students
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteSaved(item.id)}
+                    className="text-slate-400 hover:text-rose-600"
+                    title="Delete"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Horizontal 4-Step Progress Bar */}
+      <nav aria-label="Newsletter steps" className="no-print mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {STEPS.map((s) => {
+          const isCurrent = step === s.id;
+          const isDone = step > s.id;
+          const canJump = s.id < 4 || Boolean(activeNewsletter);
+          return (
+            <button
+              key={s.id}
+              type="button"
+              disabled={!canJump}
+              onClick={() => setStep(s.id)}
+              className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition ${
+                isCurrent
+                  ? "border-brand-600 bg-brand-50/70 shadow-sm"
+                  : isDone
+                    ? "border-emerald-200 bg-emerald-50/40 hover:bg-emerald-50"
+                    : "border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50"
+              }`}
+            >
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                  isCurrent
+                    ? "bg-brand-600 text-white"
+                    : isDone
+                      ? "bg-emerald-600 text-white"
+                      : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {isDone ? <Check className="h-4 w-4" /> : s.id}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-semibold text-slate-900">
+                  {s.title}
+                </span>
+                <span className="block truncate text-xs text-slate-500">{s.desc}</span>
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+
       {error && (
-        <div className="no-print mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div className="no-print mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
           {error}
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-12">
-        {/* Clean 3-Tab Left Sidebar */}
-        <div className="no-print lg:col-span-4">
-          <div className="card overflow-hidden">
-            {/* Tabs */}
-            <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-50 text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setActiveTab("setup")}
-                className={`py-3 transition ${
-                  activeTab === "setup"
-                    ? "border-b-2 border-brand-600 bg-white text-brand-700"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                1. Setup
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("pages")}
-                className={`py-3 transition ${
-                  activeTab === "pages"
-                    ? "border-b-2 border-brand-600 bg-white text-brand-700"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                2. AI &amp; Pages
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("archive")}
-                className={`py-3 transition ${
-                  activeTab === "archive"
-                    ? "border-b-2 border-brand-600 bg-white text-brand-700"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                3. Saved ({archive.length})
-              </button>
+      {/* ═══════════════ STEP 1: BASICS ═══════════════ */}
+      {step === 1 && (
+        <div className="card mx-auto max-w-3xl space-y-6 p-6 sm:p-8">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">Step 1: Set Up Your Edition</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Give your I.T. newsletter a title, pick a look, and choose what to include.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <label htmlFor="nl-title" className="mb-1.5 block text-sm font-medium text-slate-700">
+                Newsletter Title
+              </label>
+              <input
+                id="nl-title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="input-field !py-2.5 text-base"
+              />
             </div>
-
-            <div className="p-5">
-              {/* TAB 1: SIMPLE SETUP */}
-              {activeTab === "setup" && (
-                <form onSubmit={handleGenerate} className="space-y-4">
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">
-                      Branch
-                    </label>
-                    <input
-                      value={department}
-                      onChange={(e) => setDepartment(e.target.value)}
-                      className="input-field bg-slate-50 font-semibold text-slate-800"
-                      readOnly
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">
-                      Newsletter Title
-                    </label>
-                    <input
-                      required
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      className="input-field"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-700">
-                        Academic Year
-                      </label>
-                      <input
-                        required
-                        value={academicYear}
-                        onChange={(e) => setAcademicYear(e.target.value)}
-                        className="input-field"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-700">
-                        Students / Page
-                      </label>
-                      <select
-                        value={studentsPerPage}
-                        onChange={(e) => setStudentsPerPage(Number(e.target.value))}
-                        className="input-field"
-                      >
-                        <option value={1}>1 / page</option>
-                        <option value={2}>2 / page</option>
-                        <option value={3}>3 / page</option>
-                        <option value={4}>4 / page</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">
-                      Design Theme
-                    </label>
-                    <select
-                      value={theme}
-                      onChange={(e) => setTheme(e.target.value as NewsletterTheme)}
-                      className="input-field"
-                    >
-                      <option value="uiet_dark">UIET Dark (Charcoal &amp; Cyan)</option>
-                      <option value="editorial">Editorial Navy &amp; Gold</option>
-                      <option value="modern">Modern Slate &amp; Indigo</option>
-                      <option value="classic">Classic Forest &amp; Gold</option>
-                    </select>
-                  </div>
-
-                  <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-xs font-medium text-slate-700">
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={includeCharts}
-                        onChange={(e) => setIncludeCharts(e.target.checked)}
-                        className="rounded border-slate-300 text-brand-600"
-                      />
-                      Add Pie &amp; Bar Analytics Charts
-                    </label>
-                    <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={includeSpotlight}
-                        onChange={(e) => setIncludeSpotlight(e.target.checked)}
-                        className="rounded border-slate-300 text-brand-600"
-                      />
-                      Add Student Spotlight Cover Feature
-                    </label>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-700">
-                      Editor&rsquo;s Note (optional)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={editorNote}
-                      onChange={(e) => setEditorNote(e.target.value)}
-                      placeholder="Leave blank to auto-write..."
-                      className="input-field"
-                    />
-                  </div>
-
-                  <button type="submit" disabled={generating} className="btn-primary w-full !py-2.5">
-                    <Sparkles className="h-4 w-4" />
-                    {generating ? "Generating..." : "Generate I.T. Newsletter"}
-                  </button>
-                </form>
-              )}
-
-              {/* TAB 2: AI PICK & PAGES */}
-              {activeTab === "pages" && (
-                <div className="space-y-5">
-                  {/* AI Student Selector Bot */}
-                  <div className="space-y-2.5 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3.5">
-                    <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
-                      <Bot className="h-4 w-4 text-brand-600" />
-                      AI Student Selector Bot
-                    </div>
-                    <form onSubmit={handleAiSuggest} className="flex gap-1.5">
-                      <input
-                        value={aiQuery}
-                        onChange={(e) => setAiQuery(e.target.value)}
-                        placeholder="e.g. robotics, GATE, AI publication"
-                        className="input-field flex-1 !py-1.5 text-xs"
-                      />
-                      <button type="submit" disabled={aiLoading} className="btn-primary !px-3">
-                        <Send className="h-3.5 w-3.5" />
-                      </button>
-                    </form>
-                    {aiResult && (
-                      <div className="space-y-1.5 pt-1">
-                        <div className="flex items-center justify-between text-[11px]">
-                          <span className="font-semibold text-indigo-700">
-                            {aiResult.results.length} matches
-                          </span>
-                          <button
-                            type="button"
-                            onClick={addAllSuggested}
-                            className="font-semibold text-brand-600 hover:underline"
-                          >
-                            + Add all
-                          </button>
-                        </div>
-                        {aiResult.results.slice(0, 5).map((r) => {
-                          const added = selectedIds.includes(r.student_id);
-                          return (
-                            <div
-                              key={r.student_id}
-                              className="flex items-center justify-between rounded bg-white px-2.5 py-1.5 text-xs"
-                            >
-                              <span className="truncate font-medium text-slate-800">
-                                {r.full_name}{" "}
-                                <span className="text-[10px] text-brand-600">
-                                  {Math.round(r.match_score * 100)}%
-                                </span>
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => toggleStudent(r.student_id)}
-                                className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                                  added ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"
-                                }`}
-                              >
-                                {added ? "Added" : "+ Add"}
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                    {useCurated && selectedIds.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => runGenerate(selectedIds)}
-                        className="btn-primary w-full !py-1.5 text-xs"
-                      >
-                        Regenerate with {selectedIds.length} Selected
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Page Reorder List */}
-                  {activeNewsletter && (
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-xs font-bold text-slate-900">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Layers className="h-3.5 w-3.5 text-brand-600" />
-                          Pages ({activeNewsletter.pages.length})
-                        </span>
-                        <span className="text-[10px] font-normal text-slate-500">
-                          Auto-updates TOC
-                        </span>
-                      </div>
-                      <div className="max-h-48 space-y-1 overflow-y-auto pr-1">
-                        {activeNewsletter.pages.map((p, idx) => (
-                          <div
-                            key={p.id}
-                            className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs"
-                          >
-                            <div className="min-w-0 truncate">
-                              <span className="mr-1.5 font-mono text-[10px] font-bold text-slate-500">
-                                {String(p.page_number || 0).padStart(2, "0")}
-                              </span>
-                              <span className="font-medium text-slate-800">{p.title}</span>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-0.5">
-                              <button
-                                type="button"
-                                disabled={idx === 0}
-                                onClick={() => handleMovePage(idx, -1)}
-                                className="rounded p-1 hover:bg-white disabled:opacity-30"
-                                title="Move up"
-                              >
-                                <ArrowUp className="h-3 w-3" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={idx === activeNewsletter.pages.length - 1}
-                                onClick={() => handleMovePage(idx, 1)}
-                                className="rounded p-1 hover:bg-white disabled:opacity-30"
-                                title="Move down"
-                              >
-                                <ArrowDown className="h-3 w-3" />
-                              </button>
-                              {p.type !== "cover" && p.type !== "toc" && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeletePage(p.id)}
-                                  className="rounded p-1 text-slate-400 hover:text-rose-600"
-                                  title="Delete page"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Add Custom Page */}
-                  {activeNewsletter && (
-                    <form onSubmit={handleAddCustomPage} className="space-y-2 border-t pt-4">
-                      <div className="text-xs font-bold text-slate-900">+ Add Custom Page</div>
-                      <select
-                        value={addPageType}
-                        onChange={(e) =>
-                          setAddPageType(e.target.value as "editorial_message" | "event_gallery")
-                        }
-                        className="input-field !py-1.5 text-xs"
-                      >
-                        <option value="editorial_message">Words from HOD / Faculty</option>
-                        <option value="event_gallery">Event Photo Gallery</option>
-                      </select>
-                      <input
-                        required
-                        value={newPageTitle}
-                        onChange={(e) => setNewPageTitle(e.target.value)}
-                        placeholder="Page title"
-                        className="input-field !py-1.5 text-xs"
-                      />
-                      {addPageType === "editorial_message" ? (
-                        <>
-                          <input
-                            value={msgAuthor}
-                            onChange={(e) => setMsgAuthor(e.target.value)}
-                            placeholder="Author (e.g. Dr. HOD)"
-                            className="input-field !py-1.5 text-xs"
-                          />
-                          <textarea
-                            rows={2}
-                            value={msgBody}
-                            onChange={(e) => setMsgBody(e.target.value)}
-                            placeholder="Message..."
-                            className="input-field text-xs"
-                          />
-                        </>
-                      ) : (
-                        <>
-                          <input
-                            value={eventDate}
-                            onChange={(e) => setEventDate(e.target.value)}
-                            placeholder="Date (e.g. March 2026)"
-                            className="input-field !py-1.5 text-xs"
-                          />
-                          <textarea
-                            rows={2}
-                            value={eventDesc}
-                            onChange={(e) => setEventDesc(e.target.value)}
-                            placeholder="Event caption..."
-                            className="input-field text-xs"
-                          />
-                          <label className="btn-secondary w-full cursor-pointer !py-1.5 text-xs">
-                            <ImagePlus className="h-3.5 w-3.5" />
-                            {uploading
-                              ? "Uploading..."
-                              : `Upload Photo (${uploadedImages.length})`}
-                            <input
-                              type="file"
-                              accept="image/png,image/jpeg,image/webp"
-                              onChange={handleImageUpload}
-                              className="hidden"
-                            />
-                          </label>
-                        </>
-                      )}
-                      <button type="submit" className="btn-primary w-full !py-1.5 text-xs">
-                        <Plus className="h-3.5 w-3.5" /> Add Page
-                      </button>
-                    </form>
-                  )}
-
-                  {/* Quick Student Checklist */}
-                  <div className="space-y-1.5 border-t pt-4">
-                    <div className="flex items-center justify-between text-xs font-bold text-slate-900">
-                      <span>I.T. Students ({branchStudents.length})</span>
-                      {useCurated && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUseCurated(false);
-                            setSelectedIds([]);
-                          }}
-                          className="text-[11px] font-normal text-brand-600 hover:underline"
-                        >
-                          Use all
-                        </button>
-                      )}
-                    </div>
-                    <div className="max-h-36 space-y-1 overflow-y-auto">
-                      {branchStudents.map((s) => {
-                        const checked = !useCurated || selectedIds.includes(s.student_id);
-                        return (
-                          <label
-                            key={s.student_id}
-                            className="flex cursor-pointer items-center justify-between rounded px-2 py-1 text-xs hover:bg-slate-50"
-                          >
-                            <span className="flex items-center gap-2 truncate">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => toggleStudent(s.student_id)}
-                                className="rounded border-slate-300 text-brand-600"
-                              />
-                              <span className="truncate text-slate-800">{s.full_name}</span>
-                            </span>
-                            {checked && useCurated && (
-                              <Check className="h-3 w-3 text-emerald-600" />
-                            )}
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 3: SAVED EDITIONS */}
-              {activeTab === "archive" && (
-                <div className="space-y-2">
-                  {archive.length === 0 ? (
-                    <p className="py-8 text-center text-xs text-slate-500">
-                      No saved editions yet. Click <strong>1-Click Create</strong> above!
-                    </p>
-                  ) : (
-                    archive.map((item) => (
-                      <div
-                        key={item.id}
-                        className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-xs ${
-                          activeNewsletter?.id === item.id
-                            ? "border-brand-400 bg-brand-50/50"
-                            : "border-slate-200 hover:bg-slate-50"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => openSaved(item.id)}
-                          className="min-w-0 flex-1 text-left"
-                        >
-                          <div className="truncate font-semibold text-slate-900">{item.title}</div>
-                          <div className="text-slate-500">
-                            {item.academic_year} • {item.page_count || "—"} pages •{" "}
-                            {item.student_count} students
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteSaved(item.id)}
-                          className="text-slate-400 hover:text-rose-600"
-                          title="Delete edition"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
+            <div>
+              <label htmlFor="nl-year" className="mb-1.5 block text-sm font-medium text-slate-700">
+                Academic Year
+              </label>
+              <input
+                id="nl-year"
+                value={academicYear}
+                onChange={(e) => setAcademicYear(e.target.value)}
+                className="input-field !py-2.5 text-base"
+              />
             </div>
           </div>
-        </div>
 
-        {/* Right Live A4 Magazine Preview */}
-        <div className="lg:col-span-8">
-          {activeNewsletter ? (
-            <NewsletterPreview newsletter={activeNewsletter} />
-          ) : (
-            <div className="card flex min-h-[460px] flex-col items-center justify-center p-12 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-700">
-                <Newspaper className="h-7 w-7" />
+          <div>
+            <label htmlFor="nl-sub" className="mb-1.5 block text-sm font-medium text-slate-700">
+              Cover Subtitle
+            </label>
+            <input
+              id="nl-sub"
+              value={subtitle}
+              onChange={(e) => setSubtitle(e.target.value)}
+              className="input-field"
+            />
+          </div>
+
+          <div>
+            <div className="mb-2 text-sm font-medium text-slate-700">Choose Design Theme</div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {THEME_CARDS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTheme(t.id)}
+                  className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition ${
+                    theme === t.id
+                      ? "border-brand-600 bg-brand-50/40 ring-2 ring-brand-500/20"
+                      : "border-slate-200 hover:bg-slate-50"
+                  }`}
+                >
+                  <div
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg shadow-sm"
+                    style={{ backgroundColor: t.bg }}
+                  >
+                    <span
+                      className="h-5 w-5 rounded-full"
+                      style={{ backgroundColor: t.accent }}
+                    />
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-slate-900">{t.name}</div>
+                    <div className="text-xs text-slate-500">{t.desc}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <div className="mb-2 text-sm font-medium text-slate-700">Students per page</div>
+              <div className="grid grid-cols-4 gap-2">
+                {[1, 2, 3, 4].map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setStudentsPerPage(num)}
+                    className={`rounded-lg border py-2 text-sm font-semibold transition ${
+                      studentsPerPage === num
+                        ? "border-brand-600 bg-brand-600 text-white"
+                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {num}
+                  </button>
+                ))}
               </div>
-              <h2 className="mt-5 text-2xl font-bold text-slate-900">
-                Ready to Build Your I.T. Annual Newsletter
-              </h2>
-              <p className="mt-2 max-w-md text-sm text-slate-500">
-                Click <strong>1-Click Create I.T. Newsletter</strong> above to automatically assemble
-                the cover, table of contents, Recharts analytics, spotlight feature, and paginated
-                student achievements.
+              <p className="mt-1.5 text-xs text-slate-500">
+                2 per page matches the official UIET newsletter PDF.
               </p>
             </div>
-          )}
+
+            <div className="space-y-2.5">
+              <div className="text-sm font-medium text-slate-700">Auto-Generated Sections</div>
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={includeCharts}
+                  onChange={(e) => setIncludeCharts(e.target.checked)}
+                  className="rounded border-slate-300 text-brand-600"
+                />
+                <BarChart3 className="h-4 w-4 text-brand-600" />
+                <span>Pie &amp; Bar Analytics Charts</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-200 p-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={includeSpotlight}
+                  onChange={(e) => setIncludeSpotlight(e.target.checked)}
+                  className="rounded border-slate-300 text-brand-600"
+                />
+                <Sparkles className="h-4 w-4 text-amber-500" />
+                <span>Student Spotlight Feature Page</span>
+              </label>
+            </div>
+          </div>
+
+          <div className="flex justify-end border-t border-slate-200 pt-5">
+            <button type="button" onClick={() => setStep(2)} className="btn-primary !px-6 !py-2.5">
+              Next: Pick Students
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* ═══════════════ STEP 2: PICK STUDENTS ═══════════════ */}
+      {step === 2 && (
+        <div className="card mx-auto max-w-4xl space-y-6 p-6 sm:p-8">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">
+              Step 2: Which I.T. Students Should Be Included?
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              Include everyone automatically, or let the AI bot help you hand-pick students.
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setStudentMode("all")}
+              className={`flex items-start gap-3 rounded-xl border p-5 text-left transition ${
+                studentMode === "all"
+                  ? "border-brand-600 bg-brand-50/50 ring-2 ring-brand-500/20"
+                  : "border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white">
+                <Users className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-sm font-bold text-slate-900">
+                  Include All I.T. Students ({branchStudents.length})
+                </div>
+                <div className="mt-1 text-xs text-slate-600">
+                  Recommended for the complete annual branch newsletter.
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStudentMode("pick")}
+              className={`flex items-start gap-3 rounded-xl border p-5 text-left transition ${
+                studentMode === "pick"
+                  ? "border-brand-600 bg-brand-50/50 ring-2 ring-brand-500/20"
+                  : "border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
+                <Bot className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-sm font-bold text-slate-900">
+                  Hand-Pick / Use AI Bot ({selectedIds.length} selected)
+                </div>
+                <div className="mt-1 text-xs text-slate-600">
+                  Search by skill, hackathon, publication, or CGPA to curate.
+                </div>
+              </div>
+            </button>
+          </div>
+
+          {studentMode === "pick" && (
+            <div className="space-y-5">
+              {/* AI Assistant */}
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
+                <div className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <Bot className="h-4 w-4 text-brand-600" />
+                  Ask AI Bot Who to Feature
+                </div>
+                <form onSubmit={handleAiSuggest} className="flex gap-2">
+                  <input
+                    value={aiQuery}
+                    onChange={(e) => setAiQuery(e.target.value)}
+                    placeholder="e.g. AI research paper, GATE topper, robotics winners"
+                    className="input-field flex-1 bg-white"
+                  />
+                  <button type="submit" disabled={aiLoading} className="btn-primary !px-4">
+                    <Send className="h-4 w-4" />
+                    {aiLoading ? "Finding..." : "Find"}
+                  </button>
+                </form>
+
+                {aiResult && (
+                  <div className="mt-3 space-y-2 rounded-lg bg-white p-3">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-indigo-700">
+                        Found {aiResult.results.length} matching I.T. student(s)
+                      </span>
+                      {aiResult.results.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={addAllSuggested}
+                          className="font-semibold text-brand-600 hover:underline"
+                        >
+                          + Select All Suggested
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Clean Tappable Student Grid */}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {branchStudents.map((s) => {
+                  const checked = selectedIds.includes(s.student_id);
+                  return (
+                    <button
+                      key={s.student_id}
+                      type="button"
+                      onClick={() => toggleStudent(s.student_id)}
+                      className={`flex items-start justify-between gap-2 rounded-xl border p-3.5 text-left transition ${
+                        checked
+                          ? "border-emerald-500 bg-emerald-50/50 ring-1 ring-emerald-500/30"
+                          : "border-slate-200 bg-white hover:bg-slate-50"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-bold text-slate-900">
+                          {s.full_name}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {s.roll_number} • Yr {s.year_of_study}
+                          {s.cgpa != null ? ` • ${s.cgpa.toFixed(2)}` : ""}
+                        </div>
+                        <div className="mt-1 truncate text-[11px] text-slate-600">
+                          {s.skills.slice(0, 3).join(", ")}
+                        </div>
+                      </div>
+                      {checked && (
+                        <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between border-t border-slate-200 pt-5">
+            <button type="button" onClick={() => setStep(1)} className="btn-secondary">
+              <ArrowLeft className="h-4 w-4" /> Back
+            </button>
+            <button type="button" onClick={() => setStep(3)} className="btn-primary !px-6 !py-2.5">
+              Next: Add Extras
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════ STEP 3: EXTRAS (OPTIONAL) ═══════════════ */}
+      {step === 3 && (
+        <div className="card mx-auto max-w-3xl space-y-6 p-6 sm:p-8">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900">
+              Step 3: Optional Messages &amp; Event Photos
+            </h2>
+            <p className="mt-1 text-sm text-slate-600">
+              You can skip this step and generate immediately, or add an HOD message / campus event
+              photo pages.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="ed-note" className="mb-1.5 block text-sm font-medium text-slate-700">
+              Editor&rsquo;s Note (optional)
+            </label>
+            <textarea
+              id="ed-note"
+              rows={3}
+              value={editorNote}
+              onChange={(e) => setEditorNote(e.target.value)}
+              placeholder="Leave blank and we'll write a polished introduction automatically..."
+              className="input-field"
+            />
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+            <div className="text-sm font-bold text-slate-900">+ Add an Extra Page</div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <select
+                value={extraType}
+                onChange={(e) =>
+                  setExtraType(e.target.value as "editorial_message" | "event_gallery")
+                }
+                className="input-field bg-white"
+              >
+                <option value="editorial_message">Words from HOD / Faculty</option>
+                <option value="event_gallery">Event Photo Gallery</option>
+              </select>
+              <input
+                value={extraTitle}
+                onChange={(e) => setExtraTitle(e.target.value)}
+                placeholder={
+                  extraType === "editorial_message"
+                    ? "e.g. Words from the HOD"
+                    : "e.g. Event — GOONJ 2026"
+                }
+                className="input-field bg-white"
+              />
+            </div>
+
+            {extraType === "editorial_message" ? (
+              <div className="space-y-2.5">
+                <input
+                  value={msgAuthor}
+                  onChange={(e) => setMsgAuthor(e.target.value)}
+                  placeholder="Author name (e.g. Dr. Arvind Sharma)"
+                  className="input-field bg-white"
+                />
+                <textarea
+                  rows={2}
+                  value={msgBody}
+                  onChange={(e) => setMsgBody(e.target.value)}
+                  placeholder="Write the message..."
+                  className="input-field bg-white"
+                />
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <input
+                  value={eventDate}
+                  onChange={(e) => setEventDate(e.target.value)}
+                  placeholder="Date (e.g. March 2026)"
+                  className="input-field bg-white"
+                />
+                <textarea
+                  rows={2}
+                  value={eventDesc}
+                  onChange={(e) => setEventDesc(e.target.value)}
+                  placeholder="Short description of the event..."
+                  className="input-field bg-white"
+                />
+                <label className="btn-secondary cursor-pointer">
+                  <ImagePlus className="h-4 w-4" />
+                  {uploading
+                    ? "Uploading..."
+                    : `Upload Photo (${uploadedImages.length} attached)`}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleImageUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={handleQueueExtraPage}
+              disabled={!extraTitle.trim()}
+              className="btn-secondary"
+            >
+              <Plus className="h-4 w-4" />
+              Add Page to Queue
+            </button>
+
+            {queuedPages.length > 0 && (
+              <div className="space-y-1.5 pt-2">
+                {queuedPages.map((qp) => (
+                  <div
+                    key={qp.localId}
+                    className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                  >
+                    <span className="font-semibold text-slate-800">
+                      {qp.title}{" "}
+                      <span className="font-normal text-slate-500">
+                        ({qp.type === "editorial_message" ? "Message" : "Gallery"})
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQueuedPages((prev) => prev.filter((x) => x.localId !== qp.localId))
+                      }
+                      className="text-slate-400 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between border-t border-slate-200 pt-5">
+            <button type="button" onClick={() => setStep(2)} className="btn-secondary">
+              <ArrowLeft className="h-4 w-4" /> Back
+            </button>
+            <button
+              type="button"
+              disabled={generating}
+              onClick={handleGenerate}
+              className="btn-primary !px-7 !py-3 text-base shadow"
+            >
+              <Sparkles className="h-4 w-4" />
+              {generating ? "Building Newsletter..." : "Generate Newsletter"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════ STEP 4: FULL-WIDTH PREVIEW & EXPORT ═══════════════ */}
+      {step === 4 && activeNewsletter && (
+        <div className="space-y-5">
+          <div className="no-print card flex flex-wrap items-center justify-between gap-3 p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => setStep(1)} className="btn-secondary">
+                <ArrowLeft className="h-4 w-4" /> Edit Settings
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPageOrder((v) => !v)}
+                className="btn-secondary"
+              >
+                <Layers className="h-4 w-4" />
+                Reorder Pages ({activeNewsletter.pages.length})
+              </button>
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={handleDownloadHtml} className="btn-secondary">
+                <Download className="h-4 w-4" /> HTML
+              </button>
+              <button onClick={() => window.print()} className="btn-primary !px-5">
+                <Printer className="h-4 w-4" /> Save as PDF / Print
+              </button>
+            </div>
+          </div>
+
+          {showPageOrder && (
+            <div className="no-print card mx-auto max-w-3xl space-y-1.5 p-4">
+              <div className="mb-2 text-xs font-bold text-slate-700">
+                Page Order (Contents page auto-updates)
+              </div>
+              {activeNewsletter.pages.map((p, idx) => (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs"
+                >
+                  <span className="truncate">
+                    <span className="mr-2 font-mono font-bold text-slate-500">
+                      {String(p.page_number || 0).padStart(2, "0")}
+                    </span>
+                    <span className="font-semibold text-slate-800">{p.title}</span>
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => handleMovePage(idx, -1)}
+                      className="rounded p-1 hover:bg-white disabled:opacity-30"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === activeNewsletter.pages.length - 1}
+                      onClick={() => handleMovePage(idx, 1)}
+                      className="rounded p-1 hover:bg-white disabled:opacity-30"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </button>
+                    {p.type !== "cover" && p.type !== "toc" && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePage(p.id)}
+                        className="rounded p-1 text-slate-400 hover:text-rose-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="mx-auto max-w-4xl">
+            <NewsletterPreview newsletter={activeNewsletter} />
+          </div>
+        </div>
+      )}
     </Layout>
   );
 }
