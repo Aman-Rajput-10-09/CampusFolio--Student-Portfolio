@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     app_name: str = "Student Portfolio API"
     environment: str = "development"
     database_url: str = (
-        "postgresql+asyncpg://portfolio_user:portfolio_password@localhost:5432/student_portfolio"
+        "postgresql+asyncpg://portfolio_user:portfolio_password@localhost:5433/student_portfolio"
     )
     jwt_secret_key: str = "dev-secret-change-in-production"
     jwt_algorithm: str = "HS256"

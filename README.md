@@ -66,7 +66,7 @@ cd backend
 To run the same suite against a live async PostgreSQL database:
 
 ```bash
-TEST_DATABASE_URL="postgresql+asyncpg://portfolio_user:portfolio_password@localhost:5432/student_portfolio" \
+TEST_DATABASE_URL="postgresql+asyncpg://portfolio_user:portfolio_password@localhost:5433/student_portfolio" \
   .venv/bin/pytest -v
 ```
 
