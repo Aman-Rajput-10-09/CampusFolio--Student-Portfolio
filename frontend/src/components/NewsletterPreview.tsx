@@ -114,94 +114,13 @@ function initials(name: string): string {
     .join("");
 }
 
-function CrestEmblem({ accent, accentStrong }: { accent: string; accentStrong: string }) {
+function CrestEmblem() {
   return (
-    <svg
-      viewBox="0 0 240 240"
-      className="h-44 w-44 drop-shadow-2xl sm:h-52 sm:w-52"
-      aria-label="Institute Crest"
-    >
-      <defs>
-        <radialGradient id="crestGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
-          <stop offset="65%" stopColor={accent} stopOpacity="0.92" />
-          <stop offset="100%" stopColor={accentStrong} stopOpacity="1" />
-        </radialGradient>
-      </defs>
-      {Array.from({ length: 24 }).map((_, i) => (
-        <rect
-          key={i}
-          x="111"
-          y="6"
-          width="18"
-          height="22"
-          rx="3"
-          fill={accentStrong}
-          transform={`rotate(${i * 15} 120 120)`}
-        />
-      ))}
-      <circle cx="120" cy="120" r="96" fill={accentStrong} />
-      <circle cx="120" cy="120" r="82" fill="url(#crestGlow)" />
-      {Array.from({ length: 12 }).map((_, i) => (
-        <line
-          key={i}
-          x1="120"
-          y1="120"
-          x2="120"
-          y2="40"
-          stroke="#ffffff"
-          strokeWidth="2"
-          strokeOpacity="0.35"
-          transform={`rotate(${i * 30} 120 120)`}
-        />
-      ))}
-      <circle
-        cx="120"
-        cy="120"
-        r="58"
-        fill="none"
-        stroke="#0b3b5c"
-        strokeWidth="2.5"
-        strokeOpacity="0.45"
-      />
-      <text
-        x="120"
-        y="112"
-        textAnchor="middle"
-        fill="#0b3b5c"
-        fontFamily="Plus Jakarta Sans, sans-serif"
-        fontSize="28"
-        fontWeight="800"
-        letterSpacing="2"
-      >
-        CF
-      </text>
-      <text
-        x="120"
-        y="134"
-        textAnchor="middle"
-        fill="#0b3b5c"
-        fontFamily="Plus Jakarta Sans, sans-serif"
-        fontSize="10"
-        fontWeight="700"
-        letterSpacing="2.2"
-      >
-        PORTFOLIO
-      </text>
-      <path d="M36 164 Q120 184 204 164 L198 184 Q120 202 42 184 Z" fill="#1565a3" />
-      <text
-        x="120"
-        y="181"
-        textAnchor="middle"
-        fill="#ffffff"
-        fontFamily="Plus Jakarta Sans, sans-serif"
-        fontSize="10"
-        fontWeight="700"
-        letterSpacing="1.6"
-      >
-        INNOVATION &amp; EXCELLENCE
-      </text>
-    </svg>
+    <img
+      src="/assets/uiet-logo.png"
+      alt="UIET Panjab University Logo"
+      className="h-48 w-48 object-contain drop-shadow-[0_12px_28px_rgba(0,0,0,0.45)] sm:h-56 sm:w-56"
+    />
   );
 }
 
@@ -380,14 +299,12 @@ function renderDynamicPage(
             }}
           />
           <div className="uiet-stripes-v pointer-events-none absolute right-6 top-0 h-44 w-44 rounded-full opacity-80" />
-          <div className="absolute right-8 top-8 z-10 flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-white bg-white/95 text-center shadow-lg">
-            <div className="text-[8px] font-extrabold uppercase tracking-wider text-rose-700">
-              Est. 2026
-            </div>
-            <div className="text-lg font-extrabold leading-none text-slate-900">CF</div>
-            <div className="text-[7px] font-bold uppercase tracking-wider text-slate-600">
-              Verified
-            </div>
+          <div className="absolute right-8 top-8 z-10 flex h-20 w-20 items-center justify-center rounded-full bg-white p-1 shadow-lg">
+            <img
+              src="/assets/pu-seal.png"
+              alt="Panjab University Seal"
+              className="h-full w-full rounded-full object-contain"
+            />
           </div>
           <div
             className="pointer-events-none absolute -left-5 top-40 h-14 w-10 rounded-full"
@@ -401,7 +318,7 @@ function renderDynamicPage(
             }}
           />
           <div className="relative z-10 flex flex-col items-center px-8 pt-24 sm:pt-28">
-            <CrestEmblem accent={palette.accent} accentStrong={palette.accentStrong} />
+            <CrestEmblem />
             <div
               className="mt-4 rounded-full border px-4 py-1 text-[11px] font-bold uppercase tracking-[0.2em]"
               style={{
@@ -1107,7 +1024,7 @@ function renderDynamicPage(
             className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full opacity-25"
             style={{ backgroundColor: palette.accentStrong }}
           />
-          <CrestEmblem accent={palette.accent} accentStrong={palette.accentStrong} />
+          <CrestEmblem />
           <h2 className="mt-6 text-3xl font-extrabold tracking-tight text-white">
             {newsletter.title}
           </h2>
