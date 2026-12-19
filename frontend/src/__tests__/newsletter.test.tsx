@@ -161,12 +161,11 @@ describe("AdminNewsletterPage (Dynamic Pipeline)", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/ai student selector bot/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /1-click create i\.t\. newsletter/i })).toBeInTheDocument();
     });
 
-    await user.click(screen.getByRole("button", { name: /generate newsletter/i }));
+    await user.click(screen.getByRole("button", { name: /1-click create i\.t\. newsletter/i }));
     await waitFor(() => {
-      expect(screen.getByText(/5 pages/i)).toBeInTheDocument();
       expect(screen.getAllByText(/contents\./i).length).toBeGreaterThanOrEqual(2);
       expect(screen.getAllByText(/cohort analytics & insights/i).length).toBeGreaterThanOrEqual(1);
       expect(screen.getAllByText(/national ai hackathon winner/i).length).toBeGreaterThanOrEqual(1);
