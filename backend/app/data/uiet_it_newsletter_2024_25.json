@@ -1,0 +1,693 @@
+{
+  "title": "I.T. Annual Newsletter",
+  "subtitle": "Department of Information Technology, UIET, Panjab University, Chandigarh, 160014",
+  "academic_year": "2024-25",
+  "scope": "department",
+  "department": "Information Technology",
+  "theme": "uiet_dark",
+  "contact_email": "iteditorialuiet@gmail.com",
+  "instagram": "@iteditorial_uiet",
+  "editor_note": "It gives me immense pride to witness the launch of our IT branch's latest editorial magazine. Our students continue to prove that they are not just consumers of technology, but creators of it.",
+  "pages": [
+    {
+      "id": "p01-cover",
+      "type": "cover",
+      "title": "I.T. Annual Newsletter",
+      "data": {
+        "academic_year": "2024-25",
+        "subtitle": "Department of Information Technology, UIET, Panjab University, Chandigarh, 160014",
+        "email": "iteditorialuiet@gmail.com",
+        "instagram": "@iteditorial_uiet"
+      }
+    },
+    {
+      "id": "p02-toc",
+      "type": "toc",
+      "title": "Contents.",
+      "data": { "entries": [] }
+    },
+    {
+      "id": "p03-about-uiet",
+      "type": "about",
+      "title": "About UIET, Panjab University",
+      "data": {
+        "badge": "U.I.E.T.",
+        "col1_heading": "UIET : A Campus Landmark",
+        "col1_body": "UIET lies in the southern campus of Panjab University, Sector 25, Chandigarh. There are three academic blocks, which include various labs, offices, library, and lecture halls catering to present day requirements.",
+        "col2_heading": "Fostering All-Round Growth",
+        "col2_body": "Apart from a healthy academic atmosphere and renowned faculty, the institute provides ample exposure to students for all-rounded growth through various technical and cultural committees and clubs.",
+        "manifesto_title": "CULTIVATING INNOVATION AND RESILIENCE",
+        "manifesto_body": "University Institute of Engineering and Technology (UIET) is the department of engineering and technology at Panjab University, Chandigarh, recognized as a Tier-1 institute by NIRF."
+      }
+    },
+    {
+      "id": "p04-about-dept",
+      "type": "editorial_message",
+      "title": "About I.T. Department",
+      "data": {
+        "label": "Vision & Mission",
+        "author": "Department of Information Technology",
+        "role": "UIET, Panjab University, Chandigarh",
+        "body": "VISION\nThe Department of Information Technology aims to develop Information Technology engineers who work professionally and creatively for the advancement of technology and betterment of society.\n\nMISSION\n• To impart quality education by developing IT facilities, faculty and resources that generate professionals who are leaders for a dynamic information society.\n• To develop a collaborative culture, nurturing increased research amongst students and faculty.\n• To encourage hands-on learning by fostering industrial partnerships to create real-world solutions through innovation, product development, entrepreneurship and consultancy services.\n• To enhance human potential by encouraging transparency and accountability amongst all stakeholders, nurturing ethical values in students."
+      }
+    },
+    {
+      "id": "p05-editorial-committee",
+      "type": "editorial_message",
+      "title": "The IT Editorial Committee",
+      "data": {
+        "label": "INSPIRE | INFORM | IMPACT",
+        "author": "The IT Editorial Committee",
+        "role": "UIET, Panjab University",
+        "body": "The IT Editorial Committee at UIET, Panjab University, is dedicated to bringing students the latest insights, trends, and stories, highlighting the achievements and activities of the Information Technology department.\n\nOur mission is to inspire, inform, and positively impact students by showcasing accomplishments in technology, sports, personal projects, club involvement, and entrepreneurial efforts while building a strong sense of community within UIET."
+      }
+    },
+    {
+      "id": "p06-hod",
+      "type": "editorial_message",
+      "title": "From the Desk of the HOD",
+      "data": {
+        "label": "Leadership Message",
+        "author": "Prof. Dr. Amandeep Verma",
+        "role": "Head of Department, Information Technology",
+        "body": "It gives me immense pride to witness the launch of our IT branch's latest editorial magazine. In an era where Information Technology is the backbone of global innovation, our students at IT branch continue to prove that they are not just consumers of technology, but creators of it.\n\nThis magazine is a testament to the technical involvements and creative spirit of our department. It captures the transition from theoretical algorithms to real-world solutions. May this publication inspire every reader to push the boundaries of what is possible in the digital realm."
+      }
+    },
+    {
+      "id": "p07-leads-3rd",
+      "type": "event_contributions",
+      "title": "Words from 3rd-Year Editorial Leads",
+      "data": {
+        "subtitle": "Editorial Reflections",
+        "members": [
+          {
+            "name": "Sanya Gupta",
+            "roll": "UE238091",
+            "role": "3rd-Year Editorial Lead",
+            "note": "Proud to present the latest edition of our IT department's annual newsletter capturing memorable moments, peer achievements, and placement insights. Collective effort and dedication made this issue possible."
+          },
+          {
+            "name": "Jasleen Kaur",
+            "roll": "UE238042",
+            "role": "3rd-Year Editorial Lead",
+            "note": "This edition brings forward the achievements of our department across academic, technical, and co-curricular fields, motivating readers to keep bringing laurels to the university."
+          }
+        ]
+      }
+    },
+    {
+      "id": "p08-leads-2nd",
+      "type": "editorial_message",
+      "title": "Words from 2nd-Year Editorial Lead",
+      "data": {
+        "label": "Editorial Reflection",
+        "author": "Shimon Guha",
+        "role": "2nd-Year Editorial Lead (UE238091)",
+        "body": "Being a part of the editorial team for the IT Department Newsletter has been a truly enriching experience. This newsletter reflects the achievements, hard work, and creativity of our students and faculty. I hope this edition serves as a source of inspiration and pride for our department."
+      }
+    },
+    {
+      "id": "p09-faculty",
+      "type": "faculty_directory",
+      "title": "Faculty",
+      "data": {
+        "groups": [
+          {
+            "role": "Co-ordinator",
+            "members": ["Prof. Dr. Amandeep Verma"]
+          },
+          {
+            "role": "Professors",
+            "members": [
+              "Prof. Dr. Krishan Kumar",
+              "Prof. Dr. Roopali Garg",
+              "Prof. Dr. Inderdeep Kaur",
+              "Prof. Dr. Veenu Mangat",
+              "Prof. Dr. Mandeep Kaur",
+              "Prof. Dr. Amandeep Kaur"
+            ]
+          },
+          {
+            "role": "Associate Professors",
+            "members": ["Dr. Monika", "Dr. Sukeksha Sharma", "Dr. Raj Kumari"]
+          },
+          {
+            "role": "Assistant Professors",
+            "members": [
+              "Dr. Neelam Goel",
+              "Dr. Rajni Sobti",
+              "Dr. Sukhvir Singh",
+              "Dr. Rajneesh Singla"
+            ]
+          },
+          {
+            "role": "Programming Team",
+            "members": [
+              "Mr. Arun Dhawan — Scientific Officer",
+              "Dr. Vikas Bali — Assistant Technical Officer"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "p10-pub-1",
+      "type": "student_publication",
+      "title": "Student Publication",
+      "data": {
+        "paper_title": "Comprehensive AI Framework for Superior Diagnosis, Cranial Reconstruction, and Implant Generation for Diverse Cranial Defects",
+        "author": "Pankhuri Bhatia",
+        "roll": "UE238068",
+        "venue_label": "Name of Journal",
+        "venue": "Bioengineering",
+        "published_on": "February 2025",
+        "publisher": "MDPI",
+        "abstract": "At its core is CRIGNet (Cranial Reconstruction and Implant Generation Network), trained on a diverse dataset of 2,160 CT images simulating cylindrical, cubical, spherical, and triangular prism defects across five skull regions. CRIGNet achieved DSC of 0.99, JSC of 0.98, and HD of 4.63 mm, reducing implant generation time from 40–45 min (CAD) to 25–30 s."
+      }
+    },
+    {
+      "id": "p11-pub-2",
+      "type": "student_publication",
+      "title": "Student Publication",
+      "data": {
+        "paper_title": "SCAI-Net: An AI-driven framework for optimized, fast, and resource-efficient skull implant generation for cranioplasty using CT images",
+        "author": "Sanya Gupta",
+        "roll": "UE238091",
+        "venue_label": "Name of Journal",
+        "venue": "Computers in Biology and Medicine",
+        "published_on": "August 2025",
+        "publisher": "Elsevier",
+        "abstract": "Introduces SCAI-Net with SDR and DDR variants trained on 2,760 augmented images from MUG500+ and SkullFix. SCAI-Net-DDR cuts training time by 66% (85 min vs. 250 min) and achieves DSC 0.889, HD 1.856 mm, and SSIM 0.897, reducing end-to-end implant generation time by 96.68% (93.5 s vs. 2,820 s CAD)."
+      }
+    },
+    {
+      "id": "p12-pub-3",
+      "type": "student_publication",
+      "title": "Student Publication",
+      "data": {
+        "paper_title": "Denoising of magnetic resonance images of brain tumor using BT-Autonet",
+        "author": "Raag Bhutani",
+        "roll": "UE208080",
+        "venue_label": "Name of Journal",
+        "venue": "Biomedical Signal Processing and Control",
+        "published_on": "January 2024",
+        "publisher": "Elsevier",
+        "abstract": "Proposes an autoencoder-based network BT-Autonet to remove Gaussian, Rician, and Rayleigh noise from brain MRI scans. On 128×128 datasets it achieves PSNR 30.788, MSE 25.179, and SSIM 0.900 for Gaussian noise in 10.5 s, outperforming traditional denoising models across metrics and speed."
+      }
+    },
+    {
+      "id": "p13-pub-4",
+      "type": "student_publication",
+      "title": "Student Publication",
+      "data": {
+        "paper_title": "Synthetic Fingerprint Generation Using Generative Adversarial Networks: A Review",
+        "author": "Arnav Taya",
+        "roll": "UE188025",
+        "venue_label": "Conference",
+        "venue": "Fourth Congress on Intelligent Systems",
+        "published_on": "2024",
+        "publisher": "Springer Nature",
+        "abstract": "Analyzes GAN-based approaches for synthetic fingerprint generation under stringent privacy laws, comparing model architectures, structural fidelity, and evaluation metrics to guide privacy-preserving biometric recognition systems."
+      }
+    },
+    {
+      "id": "p14-pub-5",
+      "type": "student_publication",
+      "title": "Student Publication",
+      "data": {
+        "paper_title": "Autoencoder-based dense denoiser and block-based Wiener filter for noise reduction of optical coherence tomography",
+        "author": "Shatabarto Bhattacharya",
+        "roll": "UE208097",
+        "venue_label": "Name of Journal",
+        "venue": "Computers and Electrical Engineering (Vol. 108)",
+        "published_on": "May 2023",
+        "publisher": "Elsevier",
+        "abstract": "Presents an Autoencoder-based Dense Denoiser (ADD) combined with a Block-based Wiener Filter (BBWF) to eliminate speckle noise from retinal OCT images while preserving fine structural edges for accurate ophthalmic diagnosis."
+      }
+    },
+    {
+      "id": "p15-phd-1",
+      "type": "doctoral_achievement",
+      "title": "Doctoral Achievements",
+      "data": {
+        "name": "Dr. Nand Kishore",
+        "post": "Instructor",
+        "completed": "April 2025 (Faculty of Engineering)",
+        "domain": "Neuroimaging, Deep Learning",
+        "institution": "Department of IT, UIET, Panjab University, Chandigarh",
+        "bio": "Completed Ph.D. with research titled 'An Approach for Classification of Alzheimer's Disease using Machine Learning.' Holds B.E. in IT and M.Tech in CSE.",
+        "publications": [
+          "Neural Computing and Applications, 36, 21957–21984 (2024) — ML techniques for Alzheimer's diagnosis",
+          "Neuroscience Letters (2023) — Deep learning using FDG-PET images",
+          "CRM 2023, Springer — Automated classification using T1-weighted sMRI",
+          "AICTA 2023, Springer — Deep learning techniques review using MRI",
+          "Smart Computing and Emerging Technologies, SCRS (2025) — Evolution of Cloud Security"
+        ]
+      }
+    },
+    {
+      "id": "p16-phd-2",
+      "type": "doctoral_achievement",
+      "title": "Doctoral Achievements",
+      "data": {
+        "name": "Dr. Vikas Bali",
+        "post": "ATO (Assistant Technical Officer)",
+        "completed": "August 2024 (Faculty of Computing Sciences)",
+        "domain": "Natural Language Processing (NLP)",
+        "institution": "Department of Computer Science, Punjabi University, Patiala",
+        "bio": "Doctoral research focused on ontology-based techniques to improve semantic information retrieval and closed-domain automated question answering systems.",
+        "publications": [
+          "ICACFCT (2021) — Enhanced Hybrid Approach for Question Answering Prototype",
+          "IJISAE (2022) — Benchmark Criteria in Ontology-based QA Systems",
+          "Journal of Harbin Engineering University (2023) — Utilization of Ontology in Various Fields",
+          "IJISAE (2023) — Augmented Term Extraction on Generated Ontology"
+        ]
+      }
+    },
+    {
+      "id": "p17-capstone",
+      "type": "event_contributions",
+      "title": "Curricular Achievement — Capstone Project",
+      "data": {
+        "subtitle": "Funded by Punjab State Council for Science & Technology (PSCST) — 'CNC Data Logging and Monitoring' (12 Months)",
+        "members": [
+          { "name": "Jasleen Kaur", "roll": "UE238042", "role": "Capstone Team" },
+          { "name": "Jayant Gupta", "roll": "UE248044", "role": "Capstone Team" },
+          { "name": "Urvashi Sharma", "roll": "UE248104", "role": "Capstone Team" },
+          { "name": "Neetu Kansal", "roll": "UE248061", "role": "Capstone Team" },
+          { "name": "Saloni Goel", "roll": "UE248088", "role": "Capstone Team" },
+          { "name": "Yatharth Dahiya", "roll": "UE248110", "role": "Capstone Team" }
+        ]
+      }
+    },
+    {
+      "id": "p18-startup",
+      "type": "editorial_message",
+      "title": "Vizibble Systems : Start-Up",
+      "data": {
+        "label": "From Classroom to Industry 4.0",
+        "author": "Mohit Davar (UE238055)",
+        "role": "Co-Founder, Vizibble Systems • Registered 23 April 2025",
+        "body": "Born during a third-semester internship at DST-TEC, Panjab University, Vizibble Systems builds customized Industrial IoT (IIoT) solutions, monitoring dashboards, visualization systems, and embedded firmware.\n\nThe startup has collaborated with leading industrial partners and showcased its work at Machma Expo and the India International Science Festival (IISF)."
+      }
+    },
+    {
+      "id": "p19-curr-1",
+      "type": "achievement_page",
+      "title": "Curricular Achievements — Open Source",
+      "data": {
+        "department": "Information Technology",
+        "student_offset": 0,
+        "students": [
+          {
+            "student_id": "om",
+            "full_name": "Om Santosh Suneri",
+            "email": "om@uiet.edu",
+            "roll_number": "UE238066",
+            "department": "Information Technology",
+            "year_of_study": 3,
+            "cgpa": null,
+            "headline": "Google Summer of Code 2025 Contributor",
+            "bio": "",
+            "resume_summary": "",
+            "skills": ["Open Source", "GSoC 2025", "SugarLabs"],
+            "projects": [],
+            "achievements": [
+              { "id": "a1", "title": "Contributed in GSoC 2025 at SugarLabs", "category": "open_source", "issuer": "Google", "description": "" }
+            ]
+          },
+          {
+            "student_id": "aru",
+            "full_name": "Aru Sharma",
+            "email": "aru@uiet.edu",
+            "roll_number": "UE228024",
+            "department": "Information Technology",
+            "year_of_study": 4,
+            "cgpa": null,
+            "headline": "GSoC 2025 & Summer of Bitcoin Contributor",
+            "bio": "",
+            "resume_summary": "",
+            "skills": ["Open Source", "GSoC 2025", "Mifos", "ChatBTC"],
+            "projects": [],
+            "achievements": [
+              { "id": "a2", "title": "Contributed in GSoC 2025 at The Mifos Initiative", "category": "open_source", "issuer": "Google", "description": "" },
+              { "id": "a3", "title": "Summer of Bitcoin Contributor — ChatBTC", "category": "open_source", "issuer": "Summer of Bitcoin", "description": "" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "p20-curr-2",
+      "type": "achievement_page",
+      "title": "Curricular Achievements — Robotics & GATE",
+      "data": {
+        "department": "Information Technology",
+        "student_offset": 2,
+        "students": [
+          {
+            "student_id": "shrey",
+            "full_name": "Shreyvardhan Singh",
+            "email": "shrey@uiet.edu",
+            "roll_number": "UE238098",
+            "department": "Information Technology",
+            "year_of_study": 3,
+            "cgpa": null,
+            "headline": "National Robotics Podium Finisher",
+            "bio": "",
+            "resume_summary": "",
+            "skills": ["Robotics", "RoboWar", "LFR"],
+            "projects": [],
+            "achievements": [
+              { "id": "a4", "title": "3rd Position in RoboWar (IIIT Gwalior, DTU, IIIT Delhi)", "category": "competition", "issuer": "", "description": "" },
+              { "id": "a5", "title": "1st in RoboRace & 2nd in RoboSoccer at CCET Chandigarh", "category": "competition", "issuer": "", "description": "" },
+              { "id": "a6", "title": "2nd Position in Autonomous LFR at IIT Mandi", "category": "competition", "issuer": "", "description": "" }
+            ]
+          },
+          {
+            "student_id": "daksh",
+            "full_name": "Daksh Goyal",
+            "email": "daksh@uiet.edu",
+            "roll_number": "UE208029",
+            "department": "Information Technology",
+            "year_of_study": 4,
+            "cgpa": null,
+            "headline": "GATE CSIT 2024 — AIR 49",
+            "bio": "",
+            "resume_summary": "",
+            "skills": ["GATE", "CSIT", "Algorithms"],
+            "projects": [],
+            "achievements": [
+              { "id": "a7", "title": "Secured AIR 49 in GATE CSIT 2024 (Score 899, 77.96 marks)", "category": "award", "issuer": "IISc Bengaluru", "description": "" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "p21-curr-3",
+      "type": "achievement_page",
+      "title": "Curricular Achievements — Hackathons & Admissions",
+      "data": {
+        "department": "Information Technology",
+        "student_offset": 4,
+        "students": [
+          {
+            "student_id": "sat-team",
+            "full_name": "Kapil Yadav, Karan Bhatia, Madhav & Mudit",
+            "email": "team@uiet.edu",
+            "roll_number": "IT Batch",
+            "department": "Information Technology",
+            "year_of_study": 3,
+            "cgpa": null,
+            "headline": "1st Rank — 50th Saturnalia Hackathon",
+            "bio": "",
+            "resume_summary": "",
+            "skills": ["Hackathon", "Teamwork"],
+            "projects": [],
+            "achievements": [
+              { "id": "a8", "title": "First Rank in 50th Saturnalia Hackathon at Thapar Institute", "category": "hackathon", "issuer": "TIET", "description": "" }
+            ]
+          },
+          {
+            "student_id": "sumit",
+            "full_name": "Sumit",
+            "email": "sumit@uiet.edu",
+            "roll_number": "IT Batch",
+            "department": "Information Technology",
+            "year_of_study": 4,
+            "cgpa": null,
+            "headline": "IIT Kharagpur Admission via GATE 2025",
+            "bio": "",
+            "resume_summary": "",
+            "skills": ["GATE 2025", "IIT KGP"],
+            "projects": [],
+            "achievements": [
+              { "id": "a9", "title": "Admitted to IIT Kharagpur with commendable GATE 2025 score", "category": "award", "issuer": "IIT KGP", "description": "" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "p22-cocurr-1",
+      "type": "achievement_page",
+      "title": "Co-Curricular Achievements — Sports",
+      "data": {
+        "department": "Information Technology",
+        "student_offset": 0,
+        "students": [
+          {
+            "student_id": "aarush",
+            "full_name": "Aarush Bhandari",
+            "email": "aarush@uiet.edu",
+            "roll_number": "UE238001",
+            "department": "Information Technology",
+            "year_of_study": 3,
+            "cgpa": null,
+            "headline": "Captain — U23 Chandigarh Cricket Team",
+            "bio": "",
+            "resume_summary": "",
+            "skills": ["Cricket", "Leadership"],
+            "projects": [],
+            "achievements": [
+              { "id": "c1", "title": "Represented U23 Chandigarh Cricket Team at Nationals 2024 & Captained 2025", "category": "sports", "issuer": "", "description": "" },
+              { "id": "c2", "title": "Winner's Title at Chandigarh Premier League", "category": "sports", "issuer": "", "description": "" }
+            ]
+          },
+          {
+            "student_id": "samridhi",
+            "full_name": "Samridhi Chopra & Navya Taneja",
+            "email": "sports@uiet.edu",
+            "roll_number": "UE238087 / UE248060",
+            "department": "Information Technology",
+            "year_of_study": 3,
+            "cgpa": null,
+            "headline": "State & Inter-University Medalists",
+            "bio": "",
+            "resume_summary": "",
+            "skills": ["Athletics", "Fencing"],
+            "projects": [],
+            "achievements": [
+              { "id": "c3", "title": "Samridhi Chopra: Gold Medal, Kheda Watan Punjab Diyan 2024–25", "category": "sports", "issuer": "", "description": "" },
+              { "id": "c4", "title": "Navya Taneja: Silver Medal, All India Inter-University Fencing & PU Bronze", "category": "sports", "issuer": "GNDU", "description": "" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "p23-cocurr-2",
+      "type": "achievement_page",
+      "title": "Co-Curricular — Shooting & Dance",
+      "data": {
+        "department": "Information Technology",
+        "student_offset": 2,
+        "students": [
+          {
+            "student_id": "anirudh",
+            "full_name": "Anirudh Jaggi",
+            "email": "anirudh@uiet.edu",
+            "roll_number": "UE238013",
+            "department": "Information Technology",
+            "year_of_study": 3,
+            "cgpa": null,
+            "headline": "Inter-University Shooting Silver",
+            "bio": "",
+            "resume_summary": "",
+            "skills": ["10m Air Pistol", "Shooting"],
+            "projects": [],
+            "achievements": [
+              { "id": "c5", "title": "2nd Place in 10m Air Pistol Inter-University Shooting Championship 2024", "category": "sports", "issuer": "", "description": "" }
+            ]
+          },
+          {
+            "student_id": "monaal",
+            "full_name": "Monaal",
+            "email": "monaal@uiet.edu",
+            "roll_number": "UE238056",
+            "department": "Information Technology",
+            "year_of_study": 3,
+            "cgpa": null,
+            "headline": "Solo Dance Champion",
+            "bio": "",
+            "resume_summary": "",
+            "skills": ["Dance", "Cultural"],
+            "projects": [],
+            "achievements": [
+              { "id": "c6", "title": "Winner — PECFEST'24, UTSAV'24, Dance Himachal Dance & Goonj'25 Solo", "category": "cultural", "issuer": "", "description": "" },
+              { "id": "c7", "title": "Dance India Dance Solo Category Participant", "category": "cultural", "issuer": "", "description": "" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "p24-poetry",
+      "type": "editorial_message",
+      "title": "Co-Curricular — Poetry",
+      "data": {
+        "label": "Legacy 6.0 2023 — First Prize",
+        "author": "Naeva Setia",
+        "role": "UE238059 • Poetry Writing Winner",
+        "body": "I woke up that morning with a hundred tasks lined up for the day\nbut a surprised \"hello\" to you was something I certainly didn't plan to say.\n\nIt started out as small talk, but talking felt as easy as breathing with you.\nMinutes turned into hours and day turned to night...\nI didn't say goodbye nor did I leave a sticky note,\nbecause I knew we would meet again — but for now, you're first a poem that I wrote."
+      }
+    },
+    {
+      "id": "p25-placement-trend",
+      "type": "placement_stats",
+      "title": "Placement Statistics (2019–2025)",
+      "data": {
+        "mode": "trend",
+        "packages_by_year": [
+          { "year": "2019-20", "on_campus": 30, "off_campus": 42, "avg": 7 },
+          { "year": "2020-21", "on_campus": 30, "off_campus": 45, "avg": 7 },
+          { "year": "2021-22", "on_campus": 31, "off_campus": 50, "avg": 8 },
+          { "year": "2022-23", "on_campus": 38, "off_campus": 50, "avg": 9 },
+          { "year": "2023-24", "on_campus": 27, "off_campus": 45, "avg": 9 },
+          { "year": "2024-25", "on_campus": 24, "off_campus": 42, "avg": 9.14 }
+        ]
+      }
+    },
+    {
+      "id": "p26-placement-summary",
+      "type": "placement_stats",
+      "title": "Placement Statistics — Snapshot",
+      "data": {
+        "mode": "snapshot",
+        "highest_package": "24.00 LPA",
+        "avg_package": "9.14 LPA",
+        "placement_percent": 67,
+        "offers_pie": [
+          { "name": "Male Offers", "value": 241 },
+          { "name": "Female Offers", "value": 60 }
+        ],
+        "placed_pie": [
+          { "name": "Male Placed", "value": 64 },
+          { "name": "Female Placed", "value": 12 }
+        ]
+      }
+    },
+    {
+      "id": "p27-event-sfd",
+      "type": "event_gallery",
+      "title": "Event — Software Freedom Day (S.F.D.)",
+      "data": {
+        "date": "November 1–2",
+        "description": "Convenor: Aru Sharma (IT 3rd Year) • Speaker: Om Santosh Suneri (IT 2nd Year). A two-day celebration of Free and Open Source Software (FOSS) featuring sessions on Linux, GSoC, Android, blockchain, backend engineering, startup insights by Mr. Rahul Gautum, quizzes, and Q&A.",
+        "images": []
+      }
+    },
+    {
+      "id": "p28-event-scribble",
+      "type": "event_gallery",
+      "title": "Event — Scribble Day (Farewell 2020–24)",
+      "data": {
+        "date": "2024",
+        "description": "A lively and colorful farewell celebrating creativity, friendship, self-expression, art, and memories for the outgoing 2020–24 batch.",
+        "images": []
+      }
+    },
+    {
+      "id": "p29-event-gyc",
+      "type": "event_gallery",
+      "title": "Event — GYC 1.0 (Global Youth Conclave)",
+      "data": {
+        "date": "21–23 February 2025",
+        "description": "National-level convergence of Model United Nations (MUN) and Rashtriya Yuva Sansad (RYS) with 500+ delegates. Distinguished guests included Hon. Shagun Parihar (MLA J&K), Sri Rakesh Sinha (MP, Rajya Sabha), and Sharad Vivek Sagar.",
+        "images": []
+      }
+    },
+    {
+      "id": "p30-gyc-team",
+      "type": "event_contributions",
+      "title": "GYC | Student Contributions",
+      "data": {
+        "subtitle": "IT Department Core Leadership",
+        "members": [
+          { "name": "Jasleen Kaur", "roll": "UE238042", "role": "Convenor" },
+          { "name": "Sanya Gupta", "roll": "UE238091", "role": "OC Coordinator" },
+          { "name": "Madhav Bharti", "roll": "UE238048", "role": "PR Head" },
+          { "name": "Saloni Goel", "roll": "UE248088", "role": "Hospitality Head" },
+          { "name": "Yatharth Dahiya", "roll": "UE248110", "role": "Logistics Head" },
+          { "name": "Sukhdev", "roll": "UE238107", "role": "Media Head" },
+          { "name": "Divyam Goyal", "roll": "UE238033", "role": "Database Head" }
+        ]
+      }
+    },
+    {
+      "id": "p31-event-goonj",
+      "type": "event_gallery",
+      "title": "Event — GOONJ 2025",
+      "data": {
+        "date": "2025",
+        "description": "Annual cultural and technical festival featuring Groove Up, Bhangra Wars, Comedy Hunt, Technovate 24-hr Hackathon, Ideathon, ML Ware, quizzes, stand-up comedy by Parvinder Singh, and live concert by Kulwinder Billa.",
+        "images": []
+      }
+    },
+    {
+      "id": "p32-goonj-team-1",
+      "type": "event_contributions",
+      "title": "Goonj | Student Contributions (1/2)",
+      "data": {
+        "subtitle": "12 of 36 Core Team Members Were From IT",
+        "members": [
+          { "name": "Mrityunjay Singh", "roll": "", "role": "Technical Coordinator" },
+          { "name": "Diwanshi Sharma", "roll": "", "role": "Sub Coordinator" },
+          { "name": "Meenanksh Chauhan", "roll": "", "role": "Marketing Lead" },
+          { "name": "Shubh", "roll": "", "role": "Logistics Lead" },
+          { "name": "Hitanshu", "roll": "", "role": "Social Media Lead" },
+          { "name": "Shruti", "roll": "", "role": "Creative Lead" },
+          { "name": "Kartavya", "roll": "", "role": "Social Media Lead" }
+        ]
+      }
+    },
+    {
+      "id": "p33-goonj-team-2",
+      "type": "event_contributions",
+      "title": "Goonj | Student Contributions (2/2)",
+      "data": {
+        "subtitle": "Core Technical, Hospitality & Publicity Leads",
+        "members": [
+          { "name": "Mudit Arora", "roll": "", "role": "Web Dev Lead" },
+          { "name": "Mohit Davar", "roll": "", "role": "Web Dev Lead" },
+          { "name": "Gourav Juneja", "roll": "", "role": "Discipline Lead" },
+          { "name": "Harshit Bhishit", "roll": "", "role": "Stage Handling" },
+          { "name": "Ayush Chauhan", "roll": "", "role": "Hospitality Head" },
+          { "name": "Akshat Jain", "roll": "", "role": "Publicity Head" }
+        ]
+      }
+    },
+    {
+      "id": "p34-event-alumni",
+      "type": "event_gallery",
+      "title": "Event — 6th Global Alumni Meet 2025",
+      "data": {
+        "date": "2025",
+        "description": "The Alumni Affairs Cell welcomed esteemed tech innovators and corporate leaders back to campus for candid career insights, nostalgia, games, and networking with current students.",
+        "images": []
+      }
+    },
+    {
+      "id": "p35-ack",
+      "type": "editorial_message",
+      "title": "Acknowledgments",
+      "data": {
+        "label": "Gratitude",
+        "author": "IT Editorial Committee",
+        "role": "UIET, Panjab University",
+        "body": "Developed under the esteemed guidance of Prof. Dr. Amandeep Verma (Coordinator, Information Technology), along with Dr. Raj Kumari & Prof. Dr. Mandeep Kaur (Faculty Incharge — Editorial & Student Activities).\n\nWe express our gratitude to Imagen, the Photography Society of UIET, for capturing and providing media coverage for all college events."
+      }
+    },
+    {
+      "id": "p36-back",
+      "type": "back_cover",
+      "title": "Call for Contributions",
+      "data": {
+        "academic_year": "2024-25",
+        "edition": "Department of Information Technology • UIET, Panjab University",
+        "message": "Share updates for the next edition at iteditorialuiet@gmail.com or with Prof. Dr. Mandeep Kaur (mandeep@pu.ac.in) and Dr. Raj Kumari (rajkumari@pu.ac.in). Technology evolves, and so do we!"
+      }
+    }
+  ]
+}

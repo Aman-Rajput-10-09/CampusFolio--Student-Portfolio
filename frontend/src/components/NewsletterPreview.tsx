@@ -387,17 +387,17 @@ function renderDynamicPage(
             >
               Contents.
             </h2>
-            <div className="mt-10 grid gap-x-10 gap-y-5 sm:grid-cols-2">
+            <div className={`mt-8 grid gap-x-8 gap-y-2.5 sm:grid-cols-2 ${entries.length > 16 ? "lg:grid-cols-3" : ""}`}>
               {entries.map((item, idx) => (
                 <div
                   key={`${item.title}-${idx}`}
-                  className="flex items-start justify-between gap-4 border-b pb-3"
+                  className="flex items-start justify-between gap-3 border-b pb-2"
                   style={{ borderColor: palette.border }}
                 >
-                  <div className="text-sm font-medium text-white/95 sm:text-base">
+                  <div className="text-xs font-medium text-white/95 sm:text-sm">
                     {item.title}
                   </div>
-                  <div className="text-xl font-extrabold leading-none text-white">
+                  <div className="text-base font-extrabold leading-none text-white">
                     {item.page}
                   </div>
                 </div>
@@ -1008,6 +1008,344 @@ function renderDynamicPage(
             palette={palette}
             rightAligned
           />
+        </section>
+      );
+    }
+
+    case "faculty_directory": {
+      const groups: { role: string; members: string[] }[] = page.data?.groups || [];
+      return (
+        <section
+          key={page.id}
+          className="newsletter-page flex min-h-[700px] flex-col overflow-hidden rounded-2xl shadow-xl"
+          style={{ backgroundColor: palette.pageBg, color: palette.text }}
+        >
+          <div className="flex-1 px-8 pb-8 pt-10 sm:px-12">
+            <h2 className="text-4xl font-extrabold tracking-tight text-white">{page.title}</h2>
+            <div className="mt-2 h-[3px] w-24" style={{ backgroundColor: palette.accent }} />
+            <div className="mt-7 space-y-5">
+              {groups.map((g) => (
+                <div
+                  key={g.role}
+                  className="rounded-xl border p-4"
+                  style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+                >
+                  <div
+                    className="mb-2.5 text-xs font-bold uppercase tracking-[0.18em]"
+                    style={{ color: palette.accent }}
+                  >
+                    {g.role}
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {g.members.map((m) => (
+                      <div
+                        key={m}
+                        className="flex items-center gap-2.5 rounded-lg bg-white/5 px-3 py-2 text-xs font-medium text-white"
+                      >
+                        <span
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
+                          style={{ backgroundColor: palette.highlightBoxBg, color: palette.highlightBoxText }}
+                        >
+                          {initials(m.split("—")[0])}
+                        </span>
+                        <span className="truncate">{m}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <PageFooter pageNum={pnum} label={`${editionLabel} | Faculty`} palette={palette} rightAligned />
+        </section>
+      );
+    }
+
+    case "student_publication": {
+      const d = page.data || {};
+      return (
+        <section
+          key={page.id}
+          className="newsletter-page flex min-h-[700px] flex-col overflow-hidden rounded-2xl shadow-xl"
+          style={{ backgroundColor: palette.pageBg, color: palette.text }}
+        >
+          <div className="grid flex-1 gap-8 px-8 pb-8 pt-12 sm:grid-cols-12 sm:px-12">
+            <div className="flex flex-col justify-between sm:col-span-5">
+              <div>
+                <h2 className="text-4xl font-extrabold leading-[1.05] text-white">
+                  Student
+                  <br />
+                  Publication
+                </h2>
+                <h3 className="mt-5 text-lg font-bold leading-snug" style={{ color: palette.accent }}>
+                  {d.paper_title}
+                </h3>
+                <div className="mt-6 space-y-2.5 text-xs">
+                  <div>
+                    <div className="font-bold text-white">Co-Authored By :</div>
+                    <div style={{ color: palette.muted }}>
+                      {d.author} {d.roll ? `(${d.roll})` : ""}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="font-bold text-white">{d.venue_label || "Journal"} :</div>
+                    <div style={{ color: palette.muted }}>{d.venue}</div>
+                  </div>
+                  <div>
+                    <div className="font-bold text-white">Year of Publication :</div>
+                    <div style={{ color: palette.muted }}>{d.published_on}</div>
+                  </div>
+                  <div>
+                    <div className="font-bold text-white">Publisher :</div>
+                    <div style={{ color: palette.accent }}>{d.publisher}</div>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-6 border-t border-white/40 pt-3 text-[11px]" style={{ color: palette.muted }}>
+                Verified Student Publication • UIET I.T.
+              </div>
+            </div>
+            <div className="flex flex-col sm:col-span-7">
+              <div className="flex justify-end">
+                <div
+                  className="flex h-32 w-32 items-center justify-center rounded-full border-4 text-3xl font-extrabold shadow-xl"
+                  style={{
+                    borderColor: palette.accent,
+                    background: `radial-gradient(circle at 30% 30%, ${palette.accentStrong}, #0b2236)`,
+                  }}
+                >
+                  {initials(d.author || "IT")}
+                </div>
+              </div>
+              <div className="mt-8">
+                <h4 className="text-right text-2xl font-bold text-white">Abstract</h4>
+                <p className="mt-4 text-justify text-xs leading-6 sm:text-[13px]" style={{ color: palette.muted }}>
+                  {d.abstract}
+                </p>
+              </div>
+            </div>
+          </div>
+          <PageFooter pageNum={pnum} label={`${editionLabel} | Publications`} palette={palette} rightAligned />
+        </section>
+      );
+    }
+
+    case "doctoral_achievement": {
+      const d = page.data || {};
+      const pubs: string[] = d.publications || [];
+      return (
+        <section
+          key={page.id}
+          className="newsletter-page flex min-h-[700px] flex-col overflow-hidden rounded-2xl shadow-xl"
+          style={{ backgroundColor: palette.pageBg, color: palette.text }}
+        >
+          <div className="flex-1 px-8 pb-8 pt-10 sm:px-12">
+            <div className="text-xs font-bold uppercase tracking-[0.22em]" style={{ color: palette.accent }}>
+              Doctoral Achievements
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-3xl font-extrabold text-white">{d.name}</h2>
+                <p className="mt-1 text-xs font-semibold" style={{ color: palette.accent }}>
+                  {d.post} • Completed {d.completed}
+                </p>
+                <p className="mt-0.5 text-xs" style={{ color: palette.subtle }}>
+                  Domain: {d.domain}
+                </p>
+              </div>
+              <div
+                className="flex h-20 w-20 items-center justify-center rounded-full border-2 text-2xl font-extrabold"
+                style={{ borderColor: palette.accent, backgroundColor: palette.surface, color: palette.accent }}
+              >
+                {initials(d.name || "DR")}
+              </div>
+            </div>
+            <p className="mt-5 text-xs leading-6 sm:text-sm" style={{ color: palette.muted }}>
+              {d.bio}
+            </p>
+            <div
+              className="mt-6 rounded-xl border p-5"
+              style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+            >
+              <div className="mb-3 text-xs font-bold uppercase tracking-wider text-white">
+                Selected Research Publications
+              </div>
+              <ol className="list-decimal space-y-2 pl-5 text-xs leading-5" style={{ color: palette.muted }}>
+                {pubs.map((pub, i) => (
+                  <li key={i}>{pub}</li>
+                ))}
+              </ol>
+            </div>
+          </div>
+          <PageFooter pageNum={pnum} label={`${editionLabel} | Doctoral`} palette={palette} rightAligned />
+        </section>
+      );
+    }
+
+    case "placement_stats": {
+      const d = page.data || {};
+      if (d.mode === "trend") {
+        const rows = d.packages_by_year || [];
+        return (
+          <section
+            key={page.id}
+            className="newsletter-page flex min-h-[700px] flex-col overflow-hidden rounded-2xl shadow-xl"
+            style={{ backgroundColor: palette.pageBg, color: palette.text }}
+          >
+            <div className="flex-1 px-8 pb-8 pt-10 sm:px-12">
+              <div className="mb-6 text-center">
+                <h2 className="text-3xl font-extrabold text-white">Placement Statistics</h2>
+                <p className="mt-1 text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: palette.accent }}>
+                  Annual Placement Packages (LPA) • 2019–2025
+                </p>
+              </div>
+              <div
+                className="rounded-xl border p-5"
+                style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+              >
+                <div className="h-80 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={rows}>
+                      <CartesianGrid stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" />
+                      <XAxis dataKey="year" stroke="#cbd5e1" tick={{ fontSize: 11 }} />
+                      <YAxis stroke="#cbd5e1" tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Bar dataKey="on_campus" name="Max On-Campus (LPA)" fill={palette.accent} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                      <Bar dataKey="off_campus" name="Max Off-Campus (LPA)" fill={palette.accentStrong} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                      <Bar dataKey="avg" name="Avg Package (LPA)" fill="#34d399" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+            <PageFooter pageNum={pnum} label={`${editionLabel} | Placements`} palette={palette} rightAligned />
+          </section>
+        );
+      }
+
+      const offersPie: { name: string; value: number }[] = d.offers_pie || [];
+      const placedPie: { name: string; value: number }[] = d.placed_pie || [];
+      return (
+        <section
+          key={page.id}
+          className="newsletter-page flex min-h-[700px] flex-col overflow-hidden rounded-2xl shadow-xl"
+          style={{ backgroundColor: palette.pageBg, color: palette.text }}
+        >
+          <div className="flex-1 px-8 pb-8 pt-10 sm:px-12">
+            <div className="mb-6 text-center">
+              <h2 className="text-3xl font-extrabold text-white">Placement Statistics</h2>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-[0.18em]" style={{ color: palette.accent }}>
+                Highlights &amp; Gender Breakdown
+              </p>
+            </div>
+            <div className="mb-6 grid gap-4 sm:grid-cols-3">
+              {[
+                { label: "Highest Package", value: d.highest_package || "24.00 LPA" },
+                { label: "Average Package", value: d.avg_package || "9.14 LPA" },
+                { label: "Students Placed", value: `${d.placement_percent ?? 67}%` },
+              ].map((k) => (
+                <div
+                  key={k.label}
+                  className="rounded-xl border p-5 text-center"
+                  style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+                >
+                  <div className="text-3xl font-extrabold" style={{ color: palette.accent }}>
+                    {k.value}
+                  </div>
+                  <div className="mt-1 text-[10px] font-bold uppercase tracking-widest" style={{ color: palette.subtle }}>
+                    {k.label}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="grid gap-5 md:grid-cols-2">
+              <div className="rounded-xl border p-4" style={{ backgroundColor: palette.surface, borderColor: palette.border }}>
+                <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-white">No. of Offers</h3>
+                <div className="h-56 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={offersPie} dataKey="value" nameKey="name" innerRadius={42} outerRadius={72} isAnimationActive={false}>
+                        {offersPie.map((_, i) => (
+                          <Cell key={i} fill={palette.charts[i % palette.charts.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+              <div className="rounded-xl border p-4" style={{ backgroundColor: palette.surface, borderColor: palette.border }}>
+                <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-white">No. of Students Placed</h3>
+                <div className="h-56 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie data={placedPie} dataKey="value" nameKey="name" innerRadius={42} outerRadius={72} isAnimationActive={false}>
+                        {placedPie.map((_, i) => (
+                          <Cell key={i} fill={palette.charts[(i + 2) % palette.charts.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+          </div>
+          <PageFooter pageNum={pnum} label={`${editionLabel} | Placements`} palette={palette} rightAligned />
+        </section>
+      );
+    }
+
+    case "event_contributions": {
+      const members: { name: string; roll?: string; role?: string; note?: string }[] =
+        page.data?.members || [];
+      return (
+        <section
+          key={page.id}
+          className="newsletter-page flex min-h-[680px] flex-col overflow-hidden rounded-2xl shadow-xl"
+          style={{ backgroundColor: palette.pageBg, color: palette.text }}
+        >
+          <div className="flex-1 px-8 pb-8 pt-10 sm:px-12">
+            <div className="mb-6">
+              <div className="text-xs font-bold uppercase tracking-[0.2em]" style={{ color: palette.accent }}>
+                {page.data?.subtitle || "Student Contributions"}
+              </div>
+              <h2 className="mt-1 text-3xl font-extrabold text-white">{page.title}</h2>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {members.map((m, i) => (
+                <div
+                  key={`${m.name}-${i}`}
+                  className="rounded-xl border p-4"
+                  style={{ backgroundColor: palette.surface, borderColor: palette.border }}
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xs font-extrabold"
+                      style={{ backgroundColor: palette.highlightBoxBg, color: palette.highlightBoxText }}
+                    >
+                      {initials(m.name)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold text-white">{m.name}</div>
+                      <div className="text-[11px]" style={{ color: palette.accent }}>
+                        {m.role} {m.roll ? `• ${m.roll}` : ""}
+                      </div>
+                    </div>
+                  </div>
+                  {m.note && (
+                    <p className="mt-3 text-xs leading-5" style={{ color: palette.muted }}>
+                      {m.note}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+          <PageFooter pageNum={pnum} label={`${editionLabel} | Contributions`} palette={palette} rightAligned />
         </section>
       );
     }

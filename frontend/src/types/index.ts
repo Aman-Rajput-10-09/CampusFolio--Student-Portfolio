@@ -187,6 +187,11 @@ export type NewsletterPageType =
   | "achievement_page"
   | "editorial_message"
   | "event_gallery"
+  | "faculty_directory"
+  | "student_publication"
+  | "doctoral_achievement"
+  | "placement_stats"
+  | "event_contributions"
   | "back_cover";
 
 export interface NewsletterPage {
