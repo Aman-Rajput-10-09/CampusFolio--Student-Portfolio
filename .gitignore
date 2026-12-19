@@ -29,6 +29,10 @@ frontend/coverage/
 # Uploaded Media
 backend/uploads/
 
+# Generated PDF outputs & TS build cache
+output/
+frontend/tsconfig.tsbuildinfo
+
 # OS / IDE
 .DS_Store
 .vscode/
