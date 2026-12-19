@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.deps import get_current_user, get_db
 from app.models.profile import FacultyProfile, StudentProfile
 from app.models.user import User, UserRole
@@ -24,6 +25,11 @@ def _is_safe_avatar_url(url: str) -> bool:
         or url.startswith("https://")
         or url.startswith("http://")
     )
+
+
+@router.get("/registration-options")
+async def registration_options() -> dict[str, list[str]]:
+    return {"departments": get_settings().allowed_registration_department_list}
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)

@@ -2,6 +2,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.profile import FacultyProfile, StudentProfile
 from app.models.user import AccountStatus, User, UserRole
@@ -17,7 +18,17 @@ async def register_user(db: AsyncSession, payload: RegisterRequest) -> User:
             detail="An account with this email already exists",
         )
 
+    canonical_department = payload.department.strip()
     if payload.role == "student":
+        allowed = get_settings().allowed_registration_department_list
+        allowed_map = {d.lower(): d for d in allowed}
+        if canonical_department.lower() not in allowed_map:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Student registration is currently open only for: {', '.join(allowed)}",
+            )
+        canonical_department = allowed_map[canonical_department.lower()]
+
         roll = payload.roll_number.strip()  # type: ignore[union-attr]
         dup_roll = await db.execute(
             select(StudentProfile).where(StudentProfile.roll_number == roll)
@@ -53,7 +64,7 @@ async def register_user(db: AsyncSession, payload: RegisterRequest) -> User:
             StudentProfile(
                 user_id=user.id,
                 roll_number=payload.roll_number.strip(),  # type: ignore[union-attr]
-                department=payload.department.strip(),
+                department=canonical_department,
                 year_of_study=payload.year_of_study or 1,
             )
         )
@@ -62,7 +73,7 @@ async def register_user(db: AsyncSession, payload: RegisterRequest) -> User:
             FacultyProfile(
                 user_id=user.id,
                 employee_id=payload.employee_id.strip(),  # type: ignore[union-attr]
-                department=payload.department.strip(),
+                department=canonical_department,
                 designation=(payload.designation or "Assistant Professor").strip(),
                 specialization=(payload.specialization or "").strip(),
             )

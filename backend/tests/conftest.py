@@ -14,6 +14,10 @@ TEST_DATABASE_URL = os.getenv(
     "TEST_DATABASE_URL",
     "sqlite+aiosqlite:///:memory:",
 )
+os.environ.setdefault(
+    "ALLOWED_REGISTRATION_DEPARTMENTS",
+    "Information Technology,Computer Science,CSE,Electronics,Data Science,Mechanical Engineering",
+)
 
 
 @pytest_asyncio.fixture

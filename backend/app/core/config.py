@@ -19,12 +19,21 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    allowed_registration_departments: str = "Information Technology"
     openai_api_key: str = ""
     gemini_api_key: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def allowed_registration_department_list(self) -> list[str]:
+        return [
+            dept.strip()
+            for dept in self.allowed_registration_departments.split(",")
+            if dept.strip()
+        ]
 
 
 @lru_cache
