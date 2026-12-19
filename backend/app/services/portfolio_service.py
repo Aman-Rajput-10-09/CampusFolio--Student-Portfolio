@@ -14,6 +14,7 @@ from app.schemas.portfolio import (
     StudentProfileUpdate,
 )
 from app.services.rag_service import reindex_student_documents
+from app.services.notification_service import publish_notification
 
 
 def serialize_portfolio(profile: StudentProfile) -> StudentPortfolioOut:
@@ -110,6 +111,15 @@ async def add_student_project(
     await reindex_student_documents(db, profile.id)
     await db.commit()
     await db.refresh(project)
+    if payload.share_on_feed:
+        await publish_notification(
+            db,
+            kind="feed_project",
+            title=f"New project: {project.title}",
+            message=f"Shared on Campus Feed by {user.full_name}",
+            link="/campus",
+            actor_id=user.id,
+        )
     return project
 
 
@@ -155,6 +165,16 @@ async def add_student_achievement(
     await reindex_student_documents(db, profile.id)
     await db.commit()
     await db.refresh(achievement)
+    if payload.share_on_feed:
+        is_internship = achievement.category.lower() == "internship"
+        await publish_notification(
+            db,
+            kind="feed_internship" if is_internship else "feed_achievement",
+            title=f"New {'internship' if is_internship else 'achievement'}: {achievement.title}",
+            message=f"Shared on Campus Feed by {user.full_name}",
+            link="/campus",
+            actor_id=user.id,
+        )
     return achievement
 
 

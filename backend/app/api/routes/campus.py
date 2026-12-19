@@ -10,6 +10,7 @@ from app.core.deps import get_current_user, get_db, require_roles
 from app.models.notice import Notice
 from app.models.profile import Achievement, FacultyProfile, Project, StudentProfile
 from app.models.user import AccountStatus, User, UserRole
+from app.services.notification_service import publish_notification
 
 router = APIRouter(prefix="/campus", tags=["campus"])
 staff = require_roles(UserRole.FACULTY, UserRole.ADMIN)
@@ -38,6 +39,24 @@ async def change_sharing(
     if payload.share_on_feed != (entry.shared_at is not None):
         entry.shared_at = datetime.now(timezone.utc) if payload.share_on_feed else None
         await db.commit()
+        if payload.share_on_feed:
+            if kind == "projects":
+                notif_kind = "feed_project"
+                label = "project"
+            elif getattr(entry, "category", "") == "internship":
+                notif_kind = "feed_internship"
+                label = "internship"
+            else:
+                notif_kind = "feed_achievement"
+                label = "achievement"
+            await publish_notification(
+                db,
+                kind=notif_kind,
+                title=f"New {label}: {entry.title}",
+                message=f"Shared on Campus Feed by {user.full_name}",
+                link="/campus",
+                actor_id=user.id,
+            )
     return Response(status_code=204)
 
 
@@ -140,6 +159,14 @@ async def post_notice(
     db.add(notice)
     await db.commit()
     await db.refresh(notice)
+    await publish_notification(
+        db,
+        kind="notice",
+        title=f"Notice: {notice.title}",
+        message=f"Posted by {notice.author_name} ({notice.designation})",
+        link=f"/notices#{notice.id}",
+        actor_id=user.id,
+    )
     return notice_view(notice, user)
 
 
