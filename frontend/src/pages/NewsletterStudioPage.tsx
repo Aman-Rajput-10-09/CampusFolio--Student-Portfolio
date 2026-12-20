@@ -38,7 +38,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ChartDataEditor } from "../components/studio/ChartDataEditor";
 import { StudioElementRenderer } from "../components/studio/StudioElementRenderer";
-import { ApiError, apiRequest, getStoredToken } from "../lib/api";
+import { ApiError, apiRequest } from "../lib/api";
 import type { MediaAsset } from "../types";
 import type {
   StudioDocument,
@@ -835,21 +835,13 @@ export function NewsletterStudioPage() {
       form.append("file", file);
       form.append("caption", file.name);
       form.append("category", "event");
-      const token = getStoredToken();
-      const res = await fetch("/api/v1/admin/media", {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: form,
-      });
-      if (res.ok) {
-        const asset = (await res.json()) as MediaAsset;
-        setMediaAssets((prev) => [asset, ...prev]);
-        if (selectedEl?.type === "image") {
-          updateSelectedEl({ content: asset.url });
-        } else {
-          handleAddElement("image", asset.url);
-        }
-      }
+      const asset = await apiRequest<MediaAsset>("/admin/media", { method: "POST", body: form });
+      setActionError("");
+      setMediaAssets((prev) => [asset, ...prev]);
+      if (selectedEl?.type === "image") updateSelectedEl({ content: asset.url });
+      else handleAddElement("image", asset.url);
+    } catch (err) {
+      setActionError(err instanceof ApiError ? err.message : "Image upload failed.");
     } finally {
       setUploadingMedia(false);
       e.target.value = "";

@@ -34,6 +34,7 @@ import java.util.concurrent.TimeUnit
  * ViewModels depend strictly on domain repository interfaces.
  */
 class AppContainer(context: Context) {
+    val photoResolver = context.applicationContext.contentResolver
     val tokenStore = TokenStore(context.applicationContext)
     val streamClient = NotificationStreamClient()
 

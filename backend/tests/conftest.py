@@ -53,3 +53,18 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def isolate_uploads(monkeypatch, tmp_path):
+    """Never send test fixtures to the configured Cloudinary account."""
+    from pydantic import SecretStr
+    from app.services import image_storage
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.delenv("VERCEL_ENV", raising=False)
+    settings = image_storage.get_settings().model_copy(update={
+        "environment": "test", "cloudinary_cloud_name": "",
+        "cloudinary_api_key": "", "cloudinary_api_secret": SecretStr(""),
+    })
+    monkeypatch.setattr(image_storage, "get_settings", lambda: settings)
+    monkeypatch.setattr(image_storage, "get_uploads_dir", lambda: tmp_path)

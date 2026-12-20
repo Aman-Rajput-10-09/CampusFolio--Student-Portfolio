@@ -8,7 +8,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<User>;
   logout: () => void;
   refreshUser: () => Promise<void>;
-  updateAvatar: (avatarUrl: string | null) => Promise<User>;
+  updateAvatar: (avatarUrl: string | File | null) => Promise<User>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -54,8 +54,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
   }, []);
 
-  const updateAvatar = useCallback(async (avatarUrl: string | null): Promise<User> => {
-    const updated = await apiRequest<User>("/auth/me/avatar", {
+  const updateAvatar = useCallback(async (avatarUrl: string | File | null): Promise<User> => {
+    const form = avatarUrl instanceof File ? new FormData() : null;
+    if (form && avatarUrl instanceof File) form.append("file", avatarUrl);
+    const updated = await apiRequest<User>("/auth/me/avatar", form ? { method: "POST", body: form } : {
       method: "PATCH",
       body: JSON.stringify({ avatar_url: avatarUrl }),
     });

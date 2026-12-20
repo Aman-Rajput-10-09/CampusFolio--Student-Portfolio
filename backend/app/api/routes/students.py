@@ -1,12 +1,9 @@
-import uuid
-from pathlib import Path
-
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.config import get_uploads_dir
+from app.services.image_storage import store_image
 from app.core.deps import get_db, require_roles
 from app.models.profile import Achievement, StudentProfile
 from app.models.user import AccountStatus, User, UserRole
@@ -100,32 +97,14 @@ async def remove_my_achievement(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-_UPLOAD_DIR = get_uploads_dir()
-_ALLOWED_IMG = {"image/png": ".png", "image/jpeg": ".jpg", "image/jpg": ".jpg", "image/webp": ".webp"}
-
-
-async def _save_image(file: UploadFile) -> str:
-    if file.content_type not in _ALLOWED_IMG:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only PNG, JPEG, and WebP images are supported",
-        )
-    data = await file.read()
-    if not data:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty file")
-    stored = f"{uuid.uuid4().hex}{_ALLOWED_IMG[file.content_type]}"
-    (_UPLOAD_DIR / stored).write_bytes(data)
-    return f"/uploads/{stored}"
-
-
 @router.post("/me/avatar", response_model=StudentPortfolioOut)
 async def upload_my_avatar(
     file: UploadFile = File(...),
     current_user: User = Depends(require_roles(UserRole.STUDENT)),
     db: AsyncSession = Depends(get_db),
 ) -> StudentPortfolioOut:
-    url = await _save_image(file)
     profile = await get_student_profile_by_user(db, current_user.id)
+    url = (await store_image(file, "avatars")).url
     profile.avatar_url = url
     current_user.avatar_url = url
     await db.commit()
@@ -140,7 +119,6 @@ async def upload_achievement_image(
     current_user: User = Depends(require_roles(UserRole.STUDENT)),
     db: AsyncSession = Depends(get_db),
 ) -> AchievementOut:
-    url = await _save_image(file)
     profile = await get_student_profile_by_user(db, current_user.id)
     res = await db.execute(
         select(Achievement).where(
@@ -151,7 +129,7 @@ async def upload_achievement_image(
     ach = res.scalar_one_or_none()
     if ach is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Achievement not found")
-    ach.image_url = url
+    ach.image_url = (await store_image(file, "certificates")).url
     await db.commit()
     await db.refresh(ach)
     return AchievementOut.model_validate(ach)

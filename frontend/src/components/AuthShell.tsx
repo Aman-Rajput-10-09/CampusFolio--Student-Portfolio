@@ -1,4 +1,4 @@
-import { GraduationCap, Newspaper, ShieldCheck, Sparkles } from "lucide-react";
+import { Newspaper, ShieldCheck, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 
 interface AuthShellProps {
@@ -52,9 +52,7 @@ export function AuthShell({
         {/* Brand */}
         <div className="relative z-10">
           <Link to="/" className="inline-flex items-center gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/10 text-teal-200 ring-1 ring-white/20 backdrop-blur">
-              <GraduationCap className="h-6 w-6" />
-            </span>
+            <img src="/campusfolio.svg" className="h-11 w-11" alt="" />
             <div>
               <span className="wordmark block text-xl font-extrabold tracking-tight text-white">
                 Campus<span className="text-teal-300">Folio</span>
@@ -134,9 +132,7 @@ export function AuthShell({
           {/* Mobile Brand Header */}
           <div className="mb-6 flex items-center justify-center lg:hidden">
             <Link to="/" className="inline-flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-900 text-white shadow">
-                <GraduationCap className="h-5 w-5" />
-              </span>
+              <img src="/campusfolio.svg" className="h-10 w-10" alt="" />
               <span className="wordmark text-xl font-extrabold text-slate-900">
                 Campus<span className="text-brand-600">Folio</span>
               </span>

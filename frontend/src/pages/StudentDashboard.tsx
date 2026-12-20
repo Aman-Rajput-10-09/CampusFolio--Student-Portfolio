@@ -4,8 +4,9 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { AvatarPicker } from "../components/AvatarPicker";
 import { isUploadedPhoto } from "../lib/avatars";
+import { useAuth } from "../context/AuthContext";
 import { Layout } from "../components/Layout";
-import { ApiError, apiRequest, getStoredToken } from "../lib/api";
+import { ApiError, apiRequest } from "../lib/api";
 import { BATCH_OPTIONS, formatBatch } from "../lib/batch";
 import type { Achievement, Project, StudentPortfolio } from "../types";
 
@@ -14,15 +15,10 @@ const titles = { profile: "Edit profile", project: "Add project", achievement: "
 const splitList = (value: string) => value.split(",").map(item => item.trim()).filter(Boolean);
 const message = (error: unknown) => error instanceof ApiError ? error.message : "Could not save changes. Check your connection and try again.";
 
-async function upload(path: string, file: File) {
+async function upload<T>(path: string, file: File) {
   const form = new FormData();
   form.append("file", file);
-  const token = getStoredToken();
-  const response = await fetch((import.meta.env.VITE_API_URL || "/api/v1") + "/students/me/" + path, {
-    method: "POST", headers: token ? { Authorization: "Bearer " + token } : {}, body: form,
-  });
-  if (!response.ok) throw new Error("Upload failed");
-  return response.json();
+  return apiRequest<T>("/students/me/" + path, { method: "POST", body: form });
 }
 
 function External({ url, children }: { url?: string | null; children: string }) {
@@ -201,8 +197,8 @@ function EditorDialog({ mode, profile, close, saved }: {
           }),
         });
         if (photo) {
-          try { saved("Profile and photo saved.", await upload("avatar", photo)); }
-          catch { saved("Profile saved. Photo upload failed. Edit your profile to retry with a PNG, JPEG or WebP.", updated); }
+          try { saved("Profile and photo saved.", await upload<StudentPortfolio>("avatar", photo)); }
+          catch (err) { saved("Profile saved. Photo upload failed. " + message(err), updated); }
         } else saved("Profile saved.", updated);
       } else {
         const project = mode === "project";
@@ -281,7 +277,7 @@ function Entry({ item, refresh }: { item: Project | Achievement; refresh: () => 
         <ImagePlus size={16}/>{item.image_url ? "Replace certificate" : "Upload certificate"}
         <input type="file" className="sr-only" accept="image/png,image/jpeg,image/webp" onChange={e => {
           const file = e.target.files?.[0];
-          if (file) void act(() => upload(path + "/image", file));
+          if (file) void act(() => upload<Achievement>(path + "/image", file));
         }}/>
       </label>}
       <button className="ml-auto flex items-center gap-1 text-rose-700" onClick={() => {
@@ -296,6 +292,7 @@ function Entry({ item, refresh }: { item: Project | Achievement; refresh: () => 
 }
 
 export function StudentDashboard() {
+  const { user, refreshUser } = useAuth();
   const [profile, setProfile] = useState<StudentPortfolio>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -307,7 +304,7 @@ export function StudentDashboard() {
     try { setProfile(await apiRequest<StudentPortfolio>("/students/me/portfolio")); }
     catch { setError("Could not load your latest portfolio."); }
   }, []);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { void refresh(); }, [refresh, user?.avatar_url]);
   useEffect(() => {
     if (hash === "#share" || hash === "#project") setEditor("project");
     if (hash === "#achievement") setEditor("achievement");
@@ -383,7 +380,10 @@ export function StudentDashboard() {
           </aside>
         </div>
         {editor && <EditorDialog mode={editor} profile={p} close={() => close(true)} saved={(text, updated) => {
-          if (updated) setProfile(updated);
+          if (updated) {
+            setProfile(updated);
+            if (updated.avatar_url !== p.avatar_url) void refreshUser();
+          }
           else void refresh();
           close();
           setNotice(text);

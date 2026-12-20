@@ -85,9 +85,7 @@ export function LandingPage() {
       <header className="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-[#081a20]/70 backdrop-blur-lg">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-400/20 text-teal-200 ring-1 ring-teal-300/30">
-              <GraduationCap className="h-5 w-5" />
-            </span>
+            <img src="/campusfolio.svg" className="h-9 w-9" alt="" />
             <span className="wordmark text-lg font-extrabold tracking-tight text-white">
               Campus<span className="text-teal-300">Folio</span>
             </span>

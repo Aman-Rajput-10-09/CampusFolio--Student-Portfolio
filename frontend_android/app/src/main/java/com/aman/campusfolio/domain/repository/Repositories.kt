@@ -37,6 +37,7 @@ interface AuthRepository {
         specialization: String,
     ): NetworkResult<User>
     suspend fun fetchMe(): NetworkResult<User>
+    suspend fun uploadAvatar(bytes: ByteArray): NetworkResult<User>
     suspend fun updateAvatar(avatarUrl: String?): NetworkResult<User>
     fun getCachedUser(): User?
     fun getToken(): String?
@@ -86,6 +87,7 @@ interface PortfolioRepository {
         achievedOn: String?,
         shareOnFeed: Boolean,
     ): NetworkResult<Achievement>
+    suspend fun uploadCertificate(id: String, bytes: ByteArray): NetworkResult<Achievement>
     suspend fun deleteAchievement(achievementId: String): NetworkResult<Unit>
     suspend fun fetchPeerDirectory(
         query: String?,

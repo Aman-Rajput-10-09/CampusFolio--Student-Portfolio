@@ -3,6 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -63,6 +64,9 @@ class Settings(BaseSettings):
     allowed_registration_departments: str = "Information Technology"
     openai_api_key: str = ""
     gemini_api_key: str = ""
+    cloudinary_cloud_name: str = ""
+    cloudinary_api_key: str = ""
+    cloudinary_api_secret: SecretStr = SecretStr("")
 
     @property
     def async_database_url(self) -> str:

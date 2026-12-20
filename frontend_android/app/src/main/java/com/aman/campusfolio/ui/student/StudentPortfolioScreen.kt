@@ -1,5 +1,10 @@
 package com.aman.campusfolio.ui.student
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import coil.compose.AsyncImage
+import com.aman.campusfolio.core.config.AppConfig
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -80,6 +85,7 @@ fun StudentPortfolioScreen(
     onAddProject: (String, String, String, String?, String?, Boolean, () -> Unit) -> Unit,
     onDeleteProject: (String) -> Unit,
     onAddAchievement: (String, String, String, String, String?, Boolean, () -> Unit) -> Unit,
+    onUploadCertificate: (String, Uri) -> Unit,
     onDeleteAchievement: (String) -> Unit,
     onToggleShare: (String, String, Boolean) -> Unit,
     onOpenAvatarPicker: () -> Unit,
@@ -89,6 +95,12 @@ fun StudentPortfolioScreen(
     var showAddProject by remember { mutableStateOf(false) }
     var showAddAchievement by remember { mutableStateOf(false) }
 
+    var certificateFor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val certificatePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val id = certificateFor
+        certificateFor = null
+        if (uri != null && id != null) onUploadCertificate(id, uri)
+    }
     val profile = state.profile
     if (state.loadingProfile && profile == null) {
         LoadingBox("Loading your portfolio…")
@@ -291,6 +303,17 @@ fun StudentPortfolioScreen(
                         if (ac.description.isNotBlank()) {
                             Text(ac.description, style = MaterialTheme.typography.bodyMedium, color = Slate600)
                         }
+                        if (!ac.imageUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = AppConfig.resolveMediaUrl(baseUrl, ac.imageUrl),
+                                contentDescription = "Certificate for " + ac.title,
+                                modifier = Modifier.fillMaxWidth().height(160.dp),
+                            )
+                        }
+                        OutlinedButton(enabled = !state.busy, onClick = {
+                            certificateFor = ac.id
+                            certificatePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }) { Text(if (ac.imageUrl.isNullOrBlank()) "Upload certificate" else "Replace certificate") }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,

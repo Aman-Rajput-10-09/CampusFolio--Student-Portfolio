@@ -1,67 +1,33 @@
-import uuid
-from pathlib import Path
-
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_uploads_dir
 from app.core.deps import get_db, require_roles
 from app.models.media import MediaAsset
 from app.models.user import User, UserRole
 from app.schemas.newsletter import MediaAssetOut
+from app.services.image_storage import store_image
 
 router = APIRouter(prefix="/admin/media", tags=["admin-media"])
-
-UPLOAD_DIR = get_uploads_dir()
-
-ALLOWED_TYPES = {
-    "image/png": ".png",
-    "image/jpeg": ".jpg",
-    "image/jpg": ".jpg",
-    "image/webp": ".webp",
-}
-MAX_FILE_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
 @router.post("", response_model=MediaAssetOut, status_code=status.HTTP_201_CREATED)
 async def upload_media_asset(
     file: UploadFile = File(...),
-    caption: str = Form(default=""),
-    category: str = Form(default="event"),
+    caption: str = Form(default="", max_length=300),
+    category: str = Form(default="event", max_length=40),
     admin_user: User = Depends(require_roles(UserRole.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ) -> MediaAssetOut:
-    if file.content_type not in ALLOWED_TYPES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only PNG, JPEG, and WebP images are supported",
-        )
-    content = await file.read()
-    if len(content) == 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Uploaded file is empty",
-        )
-    if len(content) > MAX_FILE_BYTES:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="Image must be 10 MB or smaller",
-        )
-
-    ext = ALLOWED_TYPES[file.content_type]
-    stored_name = f"{uuid.uuid4().hex}{ext}"
-    target_path = UPLOAD_DIR / stored_name
-    target_path.write_bytes(content)
-
+    stored = await store_image(file, "newsletter")
     asset = MediaAsset(
-        filename=file.filename or stored_name,
-        stored_name=stored_name,
+        filename=(file.filename or stored.name)[:255],
+        stored_name=stored.name,
         content_type=file.content_type,
-        size_bytes=len(content),
+        size_bytes=stored.size,
         category=category.strip() or "event",
         caption=caption.strip(),
-        url=f"/uploads/{stored_name}",
+        url=stored.url,
         uploaded_by_id=admin_user.id,
     )
     db.add(asset)

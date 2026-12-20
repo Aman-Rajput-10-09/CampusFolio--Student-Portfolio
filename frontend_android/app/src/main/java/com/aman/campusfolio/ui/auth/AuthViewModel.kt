@@ -1,5 +1,7 @@
 package com.aman.campusfolio.ui.auth
 
+import android.net.Uri
+import com.aman.campusfolio.core.util.uploadPhoto
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aman.campusfolio.core.network.NetworkResult
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class AuthUiState(
+    val avatarBusy: Boolean = false,
     val isCheckingSession: Boolean = true,
     val user: User? = null,
     val loading: Boolean = false,
@@ -122,9 +125,15 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    fun updateAvatar(avatarUrl: String?, onDone: () -> Unit = {}) {
+    fun updateAvatar(avatarUrl: String?, photo: Uri?, onDone: () -> Unit = {}) {
+        if (_state.value.avatarBusy) return
+        _state.update { it.copy(avatarBusy = true, error = null) }
         viewModelScope.launch {
-            when (val res = container.authRepository.updateAvatar(avatarUrl)) {
+            val result = if (photo != null) {
+                uploadPhoto(container.photoResolver, photo, 1024, container.authRepository::uploadAvatar)
+            } else container.authRepository.updateAvatar(avatarUrl)
+            _state.update { it.copy(avatarBusy = false) }
+            when (val res = result) {
                 is NetworkResult.Success -> {
                     _state.update { it.copy(user = res.data) }
                     onDone()

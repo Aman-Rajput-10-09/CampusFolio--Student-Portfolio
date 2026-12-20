@@ -27,7 +27,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const token = getStoredToken();
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
     ...((options.headers as Record<string, string>) || {}),
   };
   if (token) {
@@ -49,6 +49,7 @@ export async function apiRequest<T>(
     body = await res.json();
   }
 
+  if (res.status === 413) throw new ApiError("This file is too large for the server. Try a smaller image.", 413);
   if (!res.ok) {
     const detail =
       body && typeof body === "object" && "detail" in body

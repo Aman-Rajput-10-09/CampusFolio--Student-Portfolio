@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
@@ -230,10 +231,16 @@ class EditorialContribution(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     section: str = Field(min_length=2, max_length=28, pattern=r"^[^\r\n]+$")
     details: dict[str, str] = Field(default_factory=dict, max_length=5)
-    photo: str | None = Field(default=None, pattern=r"^/uploads/[a-f0-9]{32}\.(png|jpg|webp)$")
+    photo: str | None = Field(default=None, max_length=500)
 
     @model_validator(mode="after")
     def protect_review_sections(self):
+        from app.services.image_storage import is_cloud_image
+        if self.photo is not None and not (
+            re.fullmatch(r"/uploads/[a-f0-9]{32}\.(png|jpg|webp)", self.photo)
+            or is_cloud_image(self.photo, newsletter_only=True)
+        ):
+            raise ValueError("Use an uploaded newsletter image")
         from app.services.section_catalog import AUTOMATIC, CATALOG
         if any(k not in CATALOG.get(self.section, {}).get("fields", [])[1:] or len(v) > 120
                for k, v in self.details.items()):

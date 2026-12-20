@@ -25,7 +25,7 @@ import {
   NewsletterPreview,
   buildStandaloneNewsletterHtml,
 } from "../components/NewsletterPreview";
-import { ApiError, apiRequest, getStoredToken } from "../lib/api";
+import { ApiError, apiRequest } from "../lib/api";
 import type {
   MediaAsset,
   NewsletterDetail,
@@ -199,14 +199,7 @@ export function AdminNewsletterPage() {
       form.append("file", file);
       form.append("caption", file.name);
       form.append("category", "event");
-      const token = getStoredToken();
-      const res = await fetch("/api/v1/admin/media", {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: form,
-      });
-      if (!res.ok) throw new Error(`Upload failed (${res.status})`);
-      const asset = (await res.json()) as MediaAsset;
+      const asset = await apiRequest<MediaAsset>("/admin/media", { method: "POST", body: form });
       setUploadedImages((prev) => [...prev, { url: asset.url, caption: asset.caption }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Image upload failed.");

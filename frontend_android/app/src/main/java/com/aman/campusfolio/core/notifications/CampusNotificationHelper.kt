@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.aman.campusfolio.MainActivity
+import com.aman.campusfolio.R
 import com.aman.campusfolio.domain.model.NotificationItem
 
 object CampusNotificationHelper {
@@ -61,7 +62,8 @@ object CampusNotificationHelper {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setSmallIcon(R.drawable.ic_stat_campusfolio)
+            .setColor(ContextCompat.getColor(context, R.color.campus_notification))
             .setContentTitle(item.title)
             .setContentText(item.message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(item.message))

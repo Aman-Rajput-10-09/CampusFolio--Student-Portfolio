@@ -9,11 +9,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.NotificationsActive
+import com.aman.campusfolio.ui.components.CampusFolioMark
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
@@ -22,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.aman.campusfolio.core.notifications.CampusNotificationHelper
 import com.aman.campusfolio.ui.navigation.CampusFolioRoot
-import com.aman.campusfolio.ui.theme.Brand700
 import com.aman.campusfolio.ui.theme.CampusFolioTheme
 
 class MainActivity : ComponentActivity() {
@@ -64,13 +61,7 @@ class MainActivity : ComponentActivity() {
                             showPermissionDialog = false
                             container.tokenStore.notificationPrompted = true
                         },
-                        icon = {
-                            Icon(
-                                Icons.Rounded.NotificationsActive,
-                                contentDescription = null,
-                                tint = Brand700,
-                            )
-                        },
+                        icon = { CampusFolioMark() },
                         title = { Text("Enable Live Campus Alerts") },
                         text = {
                             Text(

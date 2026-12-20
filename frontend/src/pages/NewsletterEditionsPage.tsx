@@ -15,7 +15,7 @@ import { SectionLibrary } from "../components/SectionLibrary";
 import type { Catalog } from "./ContributionsPage";
 import { Layout } from "../components/Layout";
 import { Pagination } from "../components/Pagination";
-import { ApiError, apiRequest, getStoredToken } from "../lib/api";
+import { ApiError, apiRequest } from "../lib/api";
 import type { StudioEdition, StudioEditionSummary } from "../types/studio";
 
 type Story = {
@@ -713,14 +713,10 @@ export function NewsletterEditionsPage() {
                             setUploading(true);
                             setError(null);
                             try {
-                              const res = await fetch(`${import.meta.env.VITE_API_URL || "/api/v1"}/admin/media`, {
-                                method: "POST", body: data, headers: { Authorization: `Bearer ${getStoredToken()}` },
-                              });
-                              if (!res.ok) throw new Error();
-                              const asset = await res.json();
+                              const asset = await apiRequest<{ url: string }>("/admin/media", { method: "POST", body: data });
                               setExtras(rows => rows.map((row, i) => i === index ? { ...row, photo: asset.url } : row));
-                            } catch {
-                              setError("Upload failed. Choose a PNG, JPEG or WebP under 10 MB.");
+                            } catch (err) {
+                              setError(err instanceof ApiError ? err.message : "Upload failed. Choose a PNG, JPEG or WebP under 10 MB.");
                             } finally { setUploading(false); }
                           }} />
                       </label>

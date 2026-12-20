@@ -6,6 +6,7 @@ import textwrap
 from collections import defaultdict
 
 from app.schemas.studio import StudioElement, StudioPage, StudioTheme
+from app.services.image_storage import is_cloud_image
 from app.services.section_catalog import CATALOG
 from app.services.studio_templates import _footer_el
 from app.services.newsletter_evidence import internship_evidence, is_internship, project_links, shortlist
@@ -162,8 +163,11 @@ def story_pages(theme: StudioTheme, department: str, year: str, sections: dict) 
 
         for index, item in enumerate(items):
             photo = item["photo"]
-            # Only local library assets are automatically embedded.
-            photo = photo if photo and re.fullmatch(r"/uploads/[\w./-]+", photo) and ".." not in photo else None
+            # Only embed known local or configured Cloudinary uploads.
+            if photo and not (is_cloud_image(photo) or (
+                re.fullmatch(r"/uploads/[\w./-]+", photo) and ".." not in photo
+            )):
+                photo = None
             banner = CAMPUS_ART.get(section) if campus and index == 0 else None
             lead = item["featured"] or (not compact and len(items) == 1)
             opener = campus and not compact and index == 0

@@ -28,6 +28,14 @@ import com.aman.campusfolio.domain.repository.NotificationRepository
 import com.aman.campusfolio.domain.repository.PortfolioRepository
 import com.aman.campusfolio.domain.repository.SubmissionRepository
 
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+
+private fun imagePart(bytes: ByteArray) = MultipartBody.Part.createFormData(
+    "file", "upload.jpg", bytes.toRequestBody("image/jpeg".toMediaType()),
+)
+
 class AuthRepositoryImpl(
     private val api: AuthApi,
     private val tokenStore: TokenStore,
@@ -108,6 +116,12 @@ class AuthRepositoryImpl(
             }
             tokenStore.saveUser(result.data)
         }
+        return result
+    }
+
+    override suspend fun uploadAvatar(bytes: ByteArray): NetworkResult<User> {
+        val result = safeApiCall { api.uploadAvatar(imagePart(bytes)).toDomain() }
+        if (result is NetworkResult.Success) tokenStore.saveUser(result.data)
         return result
     }
 
@@ -217,6 +231,9 @@ class PortfolioRepositoryImpl(private val api: StudentApi) : PortfolioRepository
             ),
         ).toDomain()
     }
+
+    override suspend fun uploadCertificate(id: String, bytes: ByteArray) =
+        safeApiCall { api.uploadCertificate(id, imagePart(bytes)).toDomain() }
 
     override suspend fun deleteAchievement(achievementId: String) =
         safeApiCall { api.deleteAchievement(achievementId) }

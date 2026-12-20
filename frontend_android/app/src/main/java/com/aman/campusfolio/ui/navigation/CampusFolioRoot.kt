@@ -363,6 +363,7 @@ fun CampusFolioRoot(
                             onAddProject = studentVm::addProject,
                             onDeleteProject = studentVm::deleteProject,
                             onAddAchievement = studentVm::addAchievement,
+                            onUploadCertificate = studentVm::uploadCertificate,
                             onDeleteAchievement = studentVm::deleteAchievement,
                             onToggleShare = studentVm::toggleShare,
                             onOpenAvatarPicker = { showAvatarSheet = true },
@@ -443,10 +444,13 @@ fun CampusFolioRoot(
             userName = user.fullName,
             currentAvatarUrl = user.avatarUrl,
             baseUrl = authState.baseUrl,
-            onDismiss = { showAvatarSheet = false },
-            onSave = { selected ->
-                authVm.updateAvatar(selected) {
+            busy = authState.avatarBusy,
+            error = authState.error,
+            onDismiss = { authVm.clearTransient(); showAvatarSheet = false },
+            onSave = { selected, photo ->
+                authVm.updateAvatar(selected, photo) {
                     showAvatarSheet = false
+                    campusVm.refreshAll()
                     if (!isFaculty) studentVm.loadProfile()
                 }
             },

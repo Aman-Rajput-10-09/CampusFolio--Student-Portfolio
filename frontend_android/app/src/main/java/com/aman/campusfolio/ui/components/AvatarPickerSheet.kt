@@ -1,5 +1,12 @@
 package com.aman.campusfolio.ui.components
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import coil.compose.AsyncImage
+import android.net.Uri
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +33,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,14 +56,20 @@ fun AvatarPickerSheet(
     currentAvatarUrl: String?,
     baseUrl: String,
     onDismiss: () -> Unit,
-    onSave: (String?) -> Unit,
+    busy: Boolean,
+    error: String?,
+    onSave: (String?, Uri?) -> Unit,
 ) {
     var draft by remember { mutableStateOf(currentAvatarUrl) }
+    var photo by remember { mutableStateOf<Uri?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) {
+        if (it != null) photo = it
+    }
     val uploaded = AvatarPresets.isUploadedPhoto(draft)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
+    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, containerColor = Color.White) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text("Choose your avatar", style = MaterialTheme.typography.titleLarge)
@@ -63,11 +77,14 @@ fun AvatarPickerSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                AvatarView(name = userName, src = draft, baseUrl = baseUrl, size = 60.dp)
+                if (photo != null) {
+                    AsyncImage(model = photo, contentDescription = "New photo preview", modifier = Modifier.size(60.dp))
+                } else AvatarView(name = userName, src = draft, baseUrl = baseUrl, size = 60.dp)
                 Column {
                     Text(userName, style = MaterialTheme.typography.titleMedium)
                     Text(
                         when {
+                            photo != null -> "New photo selected"
                             uploaded -> "Uploaded profile photo"
                             draft != null -> "Custom avatar selected"
                             else -> "Auto-assigned avatar"
@@ -78,7 +95,13 @@ fun AvatarPickerSheet(
                 }
             }
 
-            if (uploaded) {
+            OutlinedButton(enabled = !busy, onClick = {
+                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }) { Text("Choose photo from gallery") }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (photo != null) {
+                TextButton(enabled = !busy, onClick = { photo = null }) { Text("Discard selected photo") }
+            } else if (uploaded) {
                 Surface(
                     color = Color(0xFFF8FAFC),
                     shape = RoundedCornerShape(14.dp),
@@ -161,8 +184,8 @@ fun AvatarPickerSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                Button(onClick = { onSave(draft) }, modifier = Modifier.weight(1f)) { Text("Save avatar") }
+                OutlinedButton(enabled = !busy, onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                Button(enabled = !busy, onClick = { onSave(draft, photo) }, modifier = Modifier.weight(1f)) { Text(if (busy) "Saving…" else "Save avatar") }
             }
         }
     }

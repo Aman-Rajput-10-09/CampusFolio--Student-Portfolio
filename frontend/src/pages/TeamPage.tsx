@@ -3,7 +3,6 @@ import {
   Code2,
   ExternalLink,
   Github,
-  GraduationCap,
   Heart,
   Linkedin,
   Megaphone,
@@ -288,9 +287,7 @@ export function TeamPage() {
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-200">
-              <GraduationCap className="h-5 w-5" />
-            </span>
+            <img src="/campusfolio.svg" className="h-9 w-9" alt="" />
             <span className="wordmark text-lg font-extrabold tracking-tight text-slate-900">
               Campus<span className="text-brand-700">Folio</span>
             </span>

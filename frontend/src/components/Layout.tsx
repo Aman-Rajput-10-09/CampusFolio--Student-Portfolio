@@ -1,4 +1,4 @@
-import { Code2, Menu, X, CircleHelp, Megaphone, Rss, Bot, GraduationCap, LogOut, Newspaper, Search, ShieldCheck, UserCircle, Users } from "lucide-react";
+import { Code2, Menu, X, CircleHelp, Megaphone, Rss, Bot, LogOut, Newspaper, Search, ShieldCheck, UserCircle, Users } from "lucide-react";
 import { useRef, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -26,10 +26,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [menu, setMenu] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [avatarDraft, setAvatarDraft] = useState<string | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState("");
+  useEffect(() => {
+    if (!avatarOpen || !avatarFile) { setAvatarPreview(""); return; }
+    const url = URL.createObjectURL(avatarFile);
+    setAvatarPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [avatarFile, avatarOpen]);
   const [avatarSaving, setAvatarSaving] = useState(false);
   const [avatarError, setAvatarError] = useState("");
   const help = useRef<HTMLDetailsElement>(null);
   const openAvatarModal = () => {
+    setAvatarFile(null);
     setAvatarDraft(user?.avatar_url ?? null);
     setAvatarError("");
     setAvatarOpen(true);
@@ -39,10 +48,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
     setAvatarSaving(true);
     setAvatarError("");
     try {
-      await updateAvatar(avatarDraft);
+      await updateAvatar(avatarFile || avatarDraft);
+      setAvatarFile(null);
       setAvatarOpen(false);
-    } catch {
-      setAvatarError("Could not update your avatar. Please try again.");
+    } catch (error) {
+      setAvatarError(error instanceof Error ? error.message : "Could not update your avatar. Please try again.");
     } finally {
       setAvatarSaving(false);
     }
@@ -83,9 +93,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 border-b border-[#dce6e3] bg-white/95 backdrop-blur-lg">
         <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-x-4 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex h-16 items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-900 text-white">
-              <GraduationCap size={23} />
-            </span>
+            <img src="/campusfolio.svg" className="h-9 w-9" alt="" />
             <span className="wordmark text-xl font-extrabold">Campus<span className="text-brand-600">Folio</span></span>
           </Link>
           <nav id="main-nav" aria-label="Main" className={(menu ? "grid " : "hidden ") +
@@ -174,16 +182,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
             <div className="space-y-4 p-5">
               <div className="flex items-center gap-4 rounded-xl bg-slate-50 p-3.5">
-                <Avatar name={user.full_name} src={avatarDraft} size={64} />
+                <Avatar name={user.full_name} src={avatarPreview || avatarDraft} size={64} />
                 <div>
                   <div className="text-sm font-bold text-slate-900">{user.full_name}</div>
                   <div className="text-xs capitalize text-slate-500">
-                    {user.role} • {isUploadedPhoto(avatarDraft) ? "Uploaded photo" : avatarDraft ? "Custom avatar selected" : "Auto-assigned avatar"}
+                    {user.role} • {avatarFile ? "New photo selected" : isUploadedPhoto(avatarDraft) ? "Uploaded photo" : avatarDraft ? "Custom avatar selected" : "Auto-assigned avatar"}
                   </div>
                 </div>
               </div>
 
-              {isUploadedPhoto(avatarDraft) ? (
+              <label className="block text-sm font-semibold">
+                Choose a photo (PNG, JPEG or WebP)
+                <input type="file" disabled={avatarSaving} accept="image/png,image/jpeg,image/webp"
+                  className="mt-2 block w-full text-sm" onChange={e => {
+                    setAvatarFile(e.target.files?.[0] || null);
+                    e.target.value = "";
+                  }} />
+              </label>
+              {avatarFile ? <button className="btn-secondary" disabled={avatarSaving}
+                onClick={() => setAvatarFile(null)}>Discard selected photo</button> : isUploadedPhoto(avatarDraft) ? (
                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-center">
                   <p className="text-xs text-slate-600">
                     You already have an uploaded profile photo. Remove it if you want to switch to an illustrated avatar.

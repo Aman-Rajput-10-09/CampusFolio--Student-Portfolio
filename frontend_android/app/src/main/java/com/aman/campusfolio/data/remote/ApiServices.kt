@@ -25,6 +25,9 @@ import com.aman.campusfolio.data.remote.dto.SubmissionsDashboardDto
 import com.aman.campusfolio.data.remote.dto.TokenResponseDto
 import com.aman.campusfolio.data.remote.dto.TopSkillDto
 import com.aman.campusfolio.data.remote.dto.UserDto
+import okhttp3.MultipartBody
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -46,6 +49,10 @@ interface AuthApi {
 
     @GET("auth/me")
     suspend fun me(): UserDto
+
+    @Multipart
+    @POST("auth/me/avatar")
+    suspend fun uploadAvatar(@Part file: MultipartBody.Part): UserDto
 
     @PATCH("auth/me/avatar")
     suspend fun updateAvatar(@Body payload: AvatarUpdateRequestDto): UserDto
@@ -95,6 +102,10 @@ interface StudentApi {
 
     @POST("students/me/achievements")
     suspend fun addAchievement(@Body payload: AchievementCreateDto): AchievementDto
+
+    @Multipart
+    @POST("students/me/achievements/{id}/image")
+    suspend fun uploadCertificate(@Path("id") id: String, @Part file: MultipartBody.Part): AchievementDto
 
     @DELETE("students/me/achievements/{id}")
     suspend fun deleteAchievement(@Path("id") id: String)

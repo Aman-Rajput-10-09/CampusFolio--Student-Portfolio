@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +13,7 @@ from app.schemas.auth import (
     TokenResponse,
     UserOut,
 )
+from app.services.image_storage import store_image
 from app.services.auth_service import authenticate_user, register_user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -66,6 +67,20 @@ async def update_my_avatar(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Avatar URL must be a preset portrait, uploaded file, or http(s) URL",
         )
+    return await _save_avatar(db, current_user, raw)
+
+
+@router.post("/me/avatar", response_model=UserOut)
+async def upload_my_avatar(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> UserOut:
+    stored = await store_image(file, "avatars")
+    return await _save_avatar(db, current_user, stored.url)
+
+
+async def _save_avatar(db: AsyncSession, current_user: User, raw: str | None) -> UserOut:
     current_user.avatar_url = raw
     if current_user.role == UserRole.STUDENT:
         profile = (

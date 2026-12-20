@@ -1,5 +1,7 @@
 package com.aman.campusfolio.ui.student
 
+import android.net.Uri
+import com.aman.campusfolio.core.util.uploadPhoto
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aman.campusfolio.core.network.NetworkResult
@@ -138,6 +140,23 @@ class StudentViewModel(private val container: AppContainer) : ViewModel() {
                     onDone()
                 }
                 is NetworkResult.Error -> _state.update { it.copy(busy = false, error = res.message) }
+            }
+        }
+    }
+
+    fun uploadCertificate(id: String, photo: Uri) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            val result = uploadPhoto(container.photoResolver, photo, 2048) {
+                container.portfolioRepository.uploadCertificate(id, it)
+            }
+            when (result) {
+                is NetworkResult.Success -> {
+                    _state.update { it.copy(busy = false, message = "Certificate saved.") }
+                    loadProfile()
+                }
+                is NetworkResult.Error -> _state.update { it.copy(busy = false, error = result.message) }
             }
         }
     }

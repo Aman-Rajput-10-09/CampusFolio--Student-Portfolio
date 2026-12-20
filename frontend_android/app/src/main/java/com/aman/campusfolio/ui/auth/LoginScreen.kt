@@ -24,7 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.School
+import com.aman.campusfolio.ui.components.CampusFolioMark
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -106,14 +106,7 @@ fun LoginScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Surface(color = Color.White.copy(alpha = 0.14f), shape = RoundedCornerShape(14.dp)) {
-                        Icon(
-                            Icons.Rounded.School,
-                            contentDescription = null,
-                            tint = Color(0xFF99F6E4),
-                            modifier = Modifier.padding(10.dp).size(26.dp),
-                        )
-                    }
+                    CampusFolioMark()
                     Column {
                         Text(
                             "CampusFolio",
