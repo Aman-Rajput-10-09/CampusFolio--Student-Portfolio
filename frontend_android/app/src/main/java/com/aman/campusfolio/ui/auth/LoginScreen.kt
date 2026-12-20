@@ -1,5 +1,6 @@
 package com.aman.campusfolio.ui.auth
 
+import com.aman.campusfolio.core.config.AppConfig
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.School
@@ -30,13 +33,19 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,12 +61,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.aman.campusfolio.ui.components.ErrorBanner
+import com.aman.campusfolio.ui.team.TeamScreen
 import com.aman.campusfolio.ui.theme.Brand700
 import com.aman.campusfolio.ui.theme.Brand900
 import com.aman.campusfolio.ui.theme.Brand950
 import com.aman.campusfolio.ui.theme.Slate200
 import com.aman.campusfolio.ui.theme.Slate600
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreen(
     state: AuthUiState,
@@ -69,6 +80,7 @@ fun LoginScreen(
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var showServerDialog by remember { mutableStateOf(false) }
+    var showTeamDialog by remember { mutableStateOf(false) }
     var urlInput by remember(state.baseUrl) { mutableStateOf(state.baseUrl) }
 
     Box(
@@ -116,8 +128,13 @@ fun LoginScreen(
                         )
                     }
                 }
-                IconButton(onClick = { showServerDialog = true }) {
-                    Icon(Icons.Rounded.Settings, contentDescription = "Server URL", tint = Color.White.copy(alpha = 0.85f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { showTeamDialog = true }) {
+                        Icon(Icons.Rounded.Code, contentDescription = "Team", tint = Color.White.copy(alpha = 0.85f))
+                    }
+                    IconButton(onClick = { showServerDialog = true }) {
+                        Icon(Icons.Rounded.Settings, contentDescription = "Server URL", tint = Color.White.copy(alpha = 0.85f))
+                    }
                 }
             }
 
@@ -217,6 +234,31 @@ fun LoginScreen(
         }
     }
 
+    if (showTeamDialog) {
+        Dialog(
+            onDismissRequest = { showTeamDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { Text("Development Team", fontWeight = FontWeight.Bold) },
+                        navigationIcon = {
+                            IconButton(onClick = { showTeamDialog = false }) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White),
+                    )
+                },
+            ) { innerPadding ->
+                Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                    TeamScreen(baseUrl = state.baseUrl)
+                }
+            }
+        }
+    }
+
     if (showServerDialog) {
         AlertDialog(
             onDismissRequest = { showServerDialog = false },
@@ -224,7 +266,7 @@ fun LoginScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Use http://10.0.2.2:8000 for Android Emulator or your computer's LAN IP for a physical phone.",
+                        "Defaults to the deployed backend (${AppConfig.DEFAULT_BASE_URL}). For local testing, use http://10.0.2.2:8000 (emulator) or your LAN IP.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Slate600,
                     )

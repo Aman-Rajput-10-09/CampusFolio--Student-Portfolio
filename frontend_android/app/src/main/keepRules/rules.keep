@@ -1,12 +1,31 @@
-# Add project specific R8 rules here.
-# AGP will combine all keep rule files in src/main/keepRules to pass to R8
-#
-# For more details, see
-#   https://d.android.com/r/tools/r8/keep-rules
+# Project-specific R8 keep rules for CampusFolio.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep generic signatures, annotations, and metadata required by Retrofit & Gson
+-keepattributes Signature, InnerClasses, EnclosingMethod
+-keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations, AnnotationDefault
+-keepattributes *Annotation*
+
+# Retrofit
+-keepclassmembers,allowshrinking,allowobfuscation interface * {
+    @retrofit2.http.* <methods>;
+}
+-dontwarn retrofit2.**
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn javax.annotation.**
+-dontwarn org.conscrypt.**
+
+# Gson DTOs & domain models
+-keep class com.aman.campusfolio.data.remote.** { *; }
+-keep class com.aman.campusfolio.domain.model.** { *; }
+-keep class com.google.gson.** { *; }
+-keepclassmembers class * {
+    @com.google.gson.annotations.SerializedName <fields>;
+}
+
+# ViewModels & Lifecycle
+-keep class * extends androidx.lifecycle.ViewModel {
+    <init>(...);
+}
+-keep class androidx.lifecycle.** { *; }
+-keep class kotlinx.coroutines.** { *; }

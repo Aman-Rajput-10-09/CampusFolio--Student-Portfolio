@@ -58,13 +58,66 @@ private val TEAM_MEMBERS = listOf(
         rollNumber = "UE238009",
         department = "Information Technology",
         batch = "Batch 2023-27",
-        role = "Lead Developer & Architect",
-        headline = "Backend Software Developer | Python, FastAPI, PostgreSQL | Generative AI & Android Development",
+        role = "Backend, GenAI & Full-Stack Engineer",
+        headline = "",
         avatarPath = "/uploads/cba270d450264d34b99d194876b201fc.jpg",
-        skills = listOf("Python", "FastAPI", "PostgreSQL", "pgvector", "Kotlin", "Jetpack Compose", "React", "GenAI"),
-        githubUrl = "https://github.com/Aman-Rajput-10-09",
+        skills = emptyList(),
         linkedinUrl = "https://www.linkedin.com/in/aman-anand-65221b2a0/",
-        portfolioUrl = "https://my-react-portfolio-khaki-xi.vercel.app/",
+    ),
+    TeamMember(
+        name = "Ankit Kumar",
+        rollNumber = "UE238015",
+        department = "Information Technology",
+        batch = "Batch 2023-27",
+        role = "Backend & AI Engineer",
+        headline = "",
+        avatarPath = "/assets/team/ue238015.jpg",
+        skills = emptyList(),
+        linkedinUrl = "https://www.linkedin.com/in/ankit-kumar-rajera/",
+    ),
+    TeamMember(
+        name = "Anurag",
+        rollNumber = "UE238016",
+        department = "Information Technology",
+        batch = "Batch 2023-27",
+        role = "Full-Stack & AI Integration Engineer",
+        headline = "",
+        avatarPath = "/assets/team/ue238016.jpg",
+        skills = emptyList(),
+        linkedinUrl = "https://www.linkedin.com/in/anurag-a0342827b/",
+    ),
+    TeamMember(
+        name = "Bhavesh Singh",
+        rollNumber = "UE238028",
+        department = "Information Technology",
+        batch = "Batch 2023-27",
+        role = "Team Leader, Architecture Designer & Backend Platform Engineer",
+        headline = "",
+        avatarPath = "/assets/team/ue238028.jpg",
+        skills = emptyList(),
+        linkedinUrl = "https://www.linkedin.com/in/bhaveshsre/",
+    ),
+    TeamMember(
+        name = "Prince Kumar",
+        rollNumber = "UE238072",
+        department = "Information Technology",
+        batch = "Batch 2023-27",
+        role = "Database Engineer & Data Architect",
+        headline = "",
+        avatarPath = "/assets/team/ue238073.jpg",
+        skills = emptyList(),
+        linkedinUrl = "https://www.linkedin.com/in/prince-kumar-273b7441a/",
+    ),
+    TeamMember(
+        name = "Prince Kumar",
+        rollNumber = "UE238073",
+        department = "Information Technology",
+        batch = "Batch 2023-27",
+        role = "Full-Stack & Cloud Deployment Engineer",
+        headline = "",
+        avatarPath = "/assets/team/ue238072.jpg",
+        skills = emptyList(),
+        linkedinUrl = "https://www.linkedin.com/in/prince-kumar-430862290/",
     ),
 )
 
@@ -124,33 +177,39 @@ fun TeamScreen(baseUrl: String) {
                                 }
                             }
 
-                            Text(member.headline, style = MaterialTheme.typography.bodyMedium, color = Slate600)
-                            SkillChipsRow(member.skills, maxItems = 10)
+                            if (member.headline.isNotBlank()) {
+                                Text(member.headline, style = MaterialTheme.typography.bodyMedium, color = Slate600)
+                            }
+                            if (member.skills.isNotEmpty()) {
+                                SkillChipsRow(member.skills, maxItems = 10)
+                            }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                member.githubUrl?.let { url ->
-                                    OutlinedButton(
-                                        onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
-                                        modifier = Modifier.weight(1f),
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                    ) { Text("GitHub") }
-                                }
-                                member.linkedinUrl?.let { url ->
-                                    OutlinedButton(
-                                        onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
-                                        modifier = Modifier.weight(1f),
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                    ) { Text("LinkedIn") }
-                                }
-                                member.portfolioUrl?.let { url ->
-                                    Button(
-                                        onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
-                                        modifier = Modifier.weight(1f),
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                    ) {
-                                        Text("Website")
-                                        Spacer(Modifier.width(3.dp))
-                                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
+                            if (member.githubUrl != null || member.linkedinUrl != null || member.portfolioUrl != null) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    member.githubUrl?.let { url ->
+                                        OutlinedButton(
+                                            onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
+                                            modifier = Modifier.weight(1f),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                        ) { Text("GitHub") }
+                                    }
+                                    member.linkedinUrl?.let { url ->
+                                        OutlinedButton(
+                                            onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
+                                            modifier = Modifier.weight(1f),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                        ) { Text("LinkedIn") }
+                                    }
+                                    member.portfolioUrl?.let { url ->
+                                        Button(
+                                            onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } },
+                                            modifier = Modifier.weight(1f),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                        ) {
+                                            Text("Website")
+                                            Spacer(Modifier.width(3.dp))
+                                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        }
                                     }
                                 }
                             }

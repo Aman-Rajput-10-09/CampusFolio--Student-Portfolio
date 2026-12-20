@@ -29,6 +29,25 @@ class TokenStore(context: Context) {
             prefs.edit().putBoolean(KEY_NOTIF_PROMPTED, value).apply()
         }
 
+    var notificationsInitialized: Boolean
+        get() = prefs.getBoolean(KEY_NOTIF_INIT, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_NOTIF_INIT, value).apply()
+        }
+
+    var seenNotificationIds: Set<String>
+        get() = prefs.getStringSet(KEY_SEEN_NOTIFS, emptySet())?.toSet() ?: emptySet()
+        set(value) {
+            // Keep at most 100 recent IDs so preferences stay tiny
+            val trimmed = value.toList().takeLast(100).toSet()
+            prefs.edit().putStringSet(KEY_SEEN_NOTIFS, trimmed).apply()
+        }
+
+    fun markNotificationsSeen(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        seenNotificationIds = seenNotificationIds + ids
+    }
+
     fun saveUser(user: User) {
         prefs.edit()
             .putString(KEY_USER_ID, user.id)
@@ -59,6 +78,8 @@ class TokenStore(context: Context) {
             .remove(KEY_USER_ROLE)
             .remove(KEY_USER_STATUS)
             .remove(KEY_USER_AVATAR)
+            .remove(KEY_NOTIF_INIT)
+            .remove(KEY_SEEN_NOTIFS)
             .apply()
     }
 
@@ -66,6 +87,8 @@ class TokenStore(context: Context) {
         const val KEY_TOKEN = "access_token"
         const val KEY_BASE_URL = "base_url"
         const val KEY_NOTIF_PROMPTED = "notif_prompted"
+        const val KEY_NOTIF_INIT = "notif_initialized"
+        const val KEY_SEEN_NOTIFS = "seen_notification_ids"
         const val KEY_USER_ID = "user_id"
         const val KEY_USER_EMAIL = "user_email"
         const val KEY_USER_NAME = "user_name"

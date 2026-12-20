@@ -162,10 +162,26 @@ fun CampusFolioRoot(
     var notifications by remember { mutableStateOf<List<NotificationItem>>(emptyList()) }
     var unreadCount by remember { mutableStateOf(0) }
 
-    suspend fun refreshNotifications() {
+    suspend fun refreshNotifications(notifyNew: Boolean = false) {
         val res = container.notificationRepository.fetchNotifications(25)
         if (res is NetworkResult.Success) {
-            notifications = res.data.items
+            val fetched = res.data.items
+            val store = container.tokenStore
+            if (!store.notificationsInitialized) {
+                store.markNotificationsSeen(fetched.map { it.id })
+                store.notificationsInitialized = true
+            } else if (notifyNew) {
+                val seen = store.seenNotificationIds
+                val fresh = fetched.filter { !it.isRead && it.id !in seen }
+                if (fresh.isNotEmpty()) {
+                    fresh.asReversed().forEach { item ->
+                        CampusNotificationHelper.showLiveNotification(context, item)
+                    }
+                    snackbarHostState.showSnackbar(fresh.first().title)
+                    store.markNotificationsSeen(fresh.map { it.id })
+                }
+            }
+            notifications = fetched
             unreadCount = res.data.unreadCount
         }
     }
@@ -200,11 +216,23 @@ fun CampusFolioRoot(
                         notifications = (listOf(incoming) + notifications).take(25)
                         unreadCount += 1
                     }
-                    CampusNotificationHelper.showLiveNotification(context, incoming)
-                    snackbarHostState.showSnackbar(incoming.title)
+                    val seen = container.tokenStore.seenNotificationIds
+                    if (incoming.id !in seen) {
+                        container.tokenStore.markNotificationsSeen(listOf(incoming.id))
+                        CampusNotificationHelper.showLiveNotification(context, incoming)
+                        snackbarHostState.showSnackbar(incoming.title)
+                    }
                 }
             }
             delay(8_000)
+        }
+    }
+
+    // Reliable foreground polling fallback (works on Vercel serverless where SSE drops)
+    LaunchedEffect(user.id, authState.baseUrl) {
+        while (true) {
+            delay(20_000)
+            refreshNotifications(notifyNew = true)
         }
     }
 

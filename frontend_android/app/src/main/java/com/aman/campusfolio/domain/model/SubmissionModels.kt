@@ -37,7 +37,7 @@ data class TeamMember(
     val headline: String,
     val avatarPath: String,
     val skills: List<String>,
-    val githubUrl: String?,
-    val linkedinUrl: String?,
-    val portfolioUrl: String?,
+    val githubUrl: String? = null,
+    val linkedinUrl: String? = null,
+    val portfolioUrl: String? = null,
 )
