@@ -13,6 +13,7 @@ from app.schemas.portfolio import (
     StudentPortfolioOut,
     StudentProfileUpdate,
 )
+from app.services.image_storage import delete_old_avatars
 from app.services.rag_service import reindex_student_documents
 from app.services.notification_service import publish_notification
 
@@ -80,6 +81,10 @@ async def update_student_portfolio(
                 cleaned.append(val)
         data["skills"] = cleaned
 
+    old_avatar_urls: set[str | None] = set()
+    if "avatar_url" in data:
+        old_avatar_urls = {profile.avatar_url, user.avatar_url}
+
     for field, value in data.items():
         setattr(profile, field, value)
     if "avatar_url" in data:
@@ -88,6 +93,8 @@ async def update_student_portfolio(
     await db.flush()
     await reindex_student_documents(db, profile.id)
     await db.commit()
+    if "avatar_url" in data:
+        await delete_old_avatars(old_avatar_urls, data["avatar_url"])
     refreshed = await get_student_profile_by_user(db, user.id)
     return serialize_portfolio(refreshed)
 

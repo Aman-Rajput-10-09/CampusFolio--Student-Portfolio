@@ -13,7 +13,7 @@ from app.schemas.auth import (
     TokenResponse,
     UserOut,
 )
-from app.services.image_storage import store_image
+from app.services.image_storage import delete_old_avatars, store_image
 from app.services.auth_service import authenticate_user, register_user
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -81,19 +81,23 @@ async def upload_my_avatar(
 
 
 async def _save_avatar(db: AsyncSession, current_user: User, raw: str | None) -> UserOut:
+    old_urls: set[str | None] = {current_user.avatar_url}
     current_user.avatar_url = raw
     if current_user.role == UserRole.STUDENT:
         profile = (
             await db.execute(select(StudentProfile).where(StudentProfile.user_id == current_user.id))
         ).scalar_one_or_none()
         if profile is not None:
+            old_urls.add(profile.avatar_url)
             profile.avatar_url = raw
     elif current_user.role == UserRole.FACULTY:
         profile = (
             await db.execute(select(FacultyProfile).where(FacultyProfile.user_id == current_user.id))
         ).scalar_one_or_none()
         if profile is not None:
+            old_urls.add(profile.avatar_url)
             profile.avatar_url = raw
     await db.commit()
     await db.refresh(current_user)
+    await delete_old_avatars(old_urls, raw)
     return UserOut.model_validate(current_user)

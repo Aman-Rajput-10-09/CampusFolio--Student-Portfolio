@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.services.image_storage import store_image
+from app.services.image_storage import delete_old_avatars, store_image
 from app.core.deps import get_db, require_roles
 from app.models.profile import Achievement, StudentProfile
 from app.models.user import AccountStatus, User, UserRole
@@ -104,10 +104,12 @@ async def upload_my_avatar(
     db: AsyncSession = Depends(get_db),
 ) -> StudentPortfolioOut:
     profile = await get_student_profile_by_user(db, current_user.id)
+    old_urls: set[str | None] = {profile.avatar_url, current_user.avatar_url}
     url = (await store_image(file, "avatars")).url
     profile.avatar_url = url
     current_user.avatar_url = url
     await db.commit()
+    await delete_old_avatars(old_urls, url)
     refreshed = await get_student_profile_by_user(db, current_user.id)
     return serialize_portfolio(refreshed)
 

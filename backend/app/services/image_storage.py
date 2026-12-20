@@ -80,6 +80,81 @@ async def _upload(settings: Settings, data: bytes, name: str, mime: str, public_
     return url
 
 
+def extract_cloud_public_id(url: str, *, purpose: Purpose | None = None) -> str | None:
+    """Return the Cloudinary public_id if url belongs to this app's Cloudinary folder."""
+    cloud = get_settings().cloudinary_cloud_name.strip()
+    if not cloud:
+        return None
+    folder = re.escape(purpose) if purpose else "(?:avatars|certificates|newsletter)"
+    match = re.fullmatch(
+        rf"https://res\.cloudinary\.com/{re.escape(cloud)}/image/upload/v[0-9]+/"
+        rf"(campusfolio/{folder}/[a-f0-9]{{32}})\.(?:png|jpe?g|webp)",
+        url,
+    )
+    return match.group(1) if match else None
+
+
+async def delete_image(url: str | None, *, purpose: Purpose = "avatars") -> bool:
+    """Best-effort removal of a previously uploaded image from Cloudinary or local disk.
+
+    Only deletes files created by this app inside the specified `purpose` folder;
+    never touches preset portraits, external URLs, or newsletter assets by mistake.
+    """
+    if not url:
+        return False
+    cleaned = url.strip()
+    if not cleaned:
+        return False
+
+    # 1. Local dev upload: /uploads/<32-hex>.<ext>
+    local_match = re.fullmatch(r"/uploads/([a-f0-9]{32}\.(?:png|jpe?g|webp))", cleaned)
+    if local_match:
+        target = get_uploads_dir() / local_match.group(1)
+        try:
+            def _unlink() -> bool:
+                if target.is_file():
+                    target.unlink(missing_ok=True)
+                    return True
+                return False
+            return await run_in_threadpool(_unlink)
+        except OSError:
+            return False
+
+    # 2. Cloudinary upload in campusfolio/<purpose>/<32-hex>.<ext>
+    public_id = extract_cloud_public_id(cleaned, purpose=purpose)
+    if not public_id:
+        return False
+    settings = get_settings()
+    cloud = settings.cloudinary_cloud_name.strip()
+    key = settings.cloudinary_api_key.strip()
+    secret = settings.cloudinary_api_secret.get_secret_value().strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", cloud) or not key or not secret or key == secret:
+        return False
+    fields = {"public_id": public_id, "timestamp": str(int(time.time()))}
+    canonical = "&".join(f"{k}={fields[k]}" for k in sorted(fields))
+    signature = hashlib.sha256((canonical + secret).encode()).hexdigest()
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=False) as client:
+            response = await client.post(
+                f"https://api.cloudinary.com/v1_1/{cloud}/image/destroy",
+                data={**fields, "api_key": key, "signature": signature},
+            )
+            response.raise_for_status()
+            result = response.json()
+            return isinstance(result, dict) and result.get("result") in {"ok", "not found"}
+    except (httpx.HTTPError, ValueError):
+        return False
+
+
+async def delete_old_avatars(old_urls: set[str | None], new_url: str | None) -> None:
+    """Remove any replaced avatar files after the new avatar has been committed."""
+    new_clean = new_url.strip() if new_url else None
+    for old in old_urls:
+        old_clean = old.strip() if old else None
+        if old_clean and old_clean != new_clean:
+            await delete_image(old_clean, purpose="avatars")
+
+
 async def store_image(file: UploadFile, purpose: Purpose) -> StoredImage:
     mime = file.content_type or ""
     ext = TYPES.get(mime)
