@@ -45,7 +45,7 @@ def normalize_async_database_url(raw_url: str) -> tuple[str, dict[str, object]]:
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=(_BACKEND_DIR / ".env", _ROOT_DIR / ".env.local"),
+        env_file=_BACKEND_DIR / ".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
