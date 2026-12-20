@@ -96,6 +96,7 @@ export function LandingPage() {
           <nav className="hidden items-center gap-6 text-sm font-medium text-teal-50/85 md:flex">
             <a href="#roles" className="transition hover:text-white">Roles</a>
             <a href="#highlights" className="transition hover:text-white">Highlights</a>
+            <Link to="/team" className="transition hover:text-white">Team</Link>
             <Link to="/login" className="transition hover:text-white">Sign in</Link>
           </nav>
 

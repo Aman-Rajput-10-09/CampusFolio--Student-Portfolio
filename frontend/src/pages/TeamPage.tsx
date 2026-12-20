@@ -3,6 +3,7 @@ import {
   Code2,
   ExternalLink,
   Github,
+  GraduationCap,
   Heart,
   Linkedin,
   Megaphone,
@@ -11,8 +12,10 @@ import {
   Sparkles,
   UserPlus,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
 import { Layout } from "../components/Layout";
+import { useAuth } from "../context/AuthContext";
 
 interface TeamMember {
   name: string;
@@ -34,14 +37,66 @@ const TEAM_MEMBERS: TeamMember[] = [
     rollNumber: "UE238009",
     department: "Information Technology",
     year: "Batch 2023-27",
-    role: "Lead Developer & Architect",
-    headline:
-      "Backend Software Developer | Python, FastAPI, PostgreSQL | Generative AI & Android Development",
+    role: "Backend, GenAI & Full-Stack Engineer",
+    headline: "",
     avatarUrl: "/uploads/cba270d450264d34b99d194876b201fc.jpg",
-    skills: ["Python", "FastAPI", "PostgreSQL", "pgvector", "React", "TypeScript", "Tailwind CSS", "GenAI"],
-    githubUrl: "https://github.com/Aman-Rajput-10-09",
+    skills: [],
     linkedinUrl: "https://www.linkedin.com/in/aman-anand-65221b2a0/",
-    portfolioUrl: "https://my-react-portfolio-khaki-xi.vercel.app/",
+  },
+  {
+    name: "Ankit Kumar",
+    rollNumber: "UE238015",
+    department: "Information Technology",
+    year: "Batch 2023-27",
+    role: "Backend & AI Engineer",
+    headline: "",
+    avatarUrl: "/assets/team/ue238015.jpg",
+    skills: [],
+    linkedinUrl: "https://www.linkedin.com/in/ankit-kumar-rajera/",
+  },
+  {
+    name: "Anurag",
+    rollNumber: "UE238016",
+    department: "Information Technology",
+    year: "Batch 2023-27",
+    role: "Full-Stack & AI Integration Engineer",
+    headline: "",
+    avatarUrl: "/assets/team/ue238016.jpg",
+    skills: [],
+    linkedinUrl: "https://www.linkedin.com/in/anurag-a0342827b/",
+  },
+  {
+    name: "Bhavesh Singh",
+    rollNumber: "UE238028",
+    department: "Information Technology",
+    year: "Batch 2023-27",
+    role: "Team Leader, Architecture Designer & Backend Platform Engineer",
+    headline: "",
+    avatarUrl: "/assets/team/ue238028.jpg",
+    skills: [],
+    linkedinUrl: "https://www.linkedin.com/in/bhaveshsre/",
+  },
+  {
+    name: "Prince Kumar",
+    rollNumber: "UE238072",
+    department: "Information Technology",
+    year: "Batch 2023-27",
+    role: "Database Engineer & Data Architect",
+    headline: "",
+    avatarUrl: "/assets/team/ue238073.jpg",
+    skills: [],
+    linkedinUrl: "https://www.linkedin.com/in/prince-kumar-273b7441a/",
+  },
+  {
+    name: "Prince Kumar",
+    rollNumber: "UE238073",
+    department: "Information Technology",
+    year: "Batch 2023-27",
+    role: "Full-Stack & Cloud Deployment Engineer",
+    headline: "",
+    avatarUrl: "/assets/team/ue238072.jpg",
+    skills: [],
+    linkedinUrl: "https://www.linkedin.com/in/prince-kumar-430862290/",
   },
 ];
 
@@ -69,8 +124,9 @@ const IMPACT_AREAS = [
 ];
 
 export function TeamPage() {
-  return (
-    <Layout>
+  const { user } = useAuth();
+  const content = (
+    <>
       {/* Hero Banner */}
       <section className="mb-6 flex overflow-hidden rounded-2xl bg-gradient-to-r from-[#0c1a20] via-[#123438] to-[#0f5e59] text-white shadow-sm">
         <div className="flex-1 p-6 sm:p-8">
@@ -128,23 +184,28 @@ export function TeamPage() {
                   </div>
                 </div>
 
-                <p className="mt-4 text-xs leading-relaxed text-slate-700">
-                  {member.headline}
-                </p>
+                {member.headline && (
+                  <p className="mt-4 text-xs leading-relaxed text-slate-700">
+                    {member.headline}
+                  </p>
+                )}
 
-                <div className="mt-4 flex flex-wrap gap-1.5">
-                  {member.skills.map((skill) => (
-                    <span
-                      key={skill}
-                      className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-                </div>
+                {member.skills.length > 0 && (
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {member.skills.map((skill) => (
+                      <span
+                        key={skill}
+                        className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-6 py-3.5">
+              {(member.githubUrl || member.linkedinUrl || member.portfolioUrl) && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 px-6 py-3.5">
                 {member.githubUrl && (
                   <a
                     href={member.githubUrl}
@@ -178,7 +239,8 @@ export function TeamPage() {
                     Portfolio
                   </a>
                 )}
-              </div>
+                </div>
+              )}
             </article>
           ))}
 
@@ -214,6 +276,44 @@ export function TeamPage() {
           ))}
         </div>
       </section>
-    </Layout>
+    </>
+  );
+
+  if (user) {
+    return <Layout>{content}</Layout>;
+  }
+
+  return (
+    <div className="min-h-screen bg-[#f4f7f6] text-slate-900">
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link to="/" className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-brand-700 ring-1 ring-brand-200">
+              <GraduationCap className="h-5 w-5" />
+            </span>
+            <span className="wordmark text-lg font-extrabold tracking-tight text-slate-900">
+              Campus<span className="text-brand-700">Folio</span>
+            </span>
+          </Link>
+          <div className="flex items-center gap-2.5">
+            <Link
+              to="/login"
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:text-sm"
+            >
+              Sign in
+            </Link>
+            <Link
+              to="/register"
+              className="rounded-xl bg-brand-700 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-brand-800 sm:text-sm"
+            >
+              Create account
+            </Link>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {content}
+      </main>
+    </div>
   );
 }
