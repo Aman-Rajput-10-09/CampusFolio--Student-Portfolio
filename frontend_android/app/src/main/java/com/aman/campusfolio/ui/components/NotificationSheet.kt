@@ -58,9 +58,9 @@ fun NotificationSheet(
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
         Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            Row(
+            androidx.compose.foundation.layout.FlowRow(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                itemVerticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -101,7 +101,7 @@ fun NotificationSheet(
                             else -> Triple(Icons.Rounded.EmojiEvents, Emerald50, Emerald700)
                         }
                         Row(
-                            modifier = Modifier
+                            modifier = Modifier.animateItem()
                                 .fillMaxWidth()
                                 .background(if (item.isRead) Color.White else Brand50.copy(alpha = 0.55f))
                                 .clickable { onItemClick(item) }

@@ -64,6 +64,7 @@ class Settings(BaseSettings):
     allowed_registration_departments: str = "Information Technology"
     openai_api_key: str = ""
     gemini_api_key: str = ""
+    firebase_service_account_json: SecretStr = SecretStr("")
     cloudinary_cloud_name: str = ""
     cloudinary_api_key: str = ""
     cloudinary_api_secret: SecretStr = SecretStr("")

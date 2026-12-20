@@ -1,6 +1,9 @@
 package com.aman.campusfolio.ui.auth
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import com.aman.campusfolio.ui.components.GradientBanner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +38,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +70,7 @@ fun RegisterScreen(
 ) {
     if (state.registeredUser != null) {
         Box(
-            modifier = Modifier.fillMaxSize().background(SurfaceCanvas).padding(24.dp),
+            modifier = Modifier.fillMaxSize().background(SurfaceCanvas).safeDrawingPadding().padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
             Card(
@@ -125,7 +127,7 @@ fun RegisterScreen(
     var batchExpanded by remember { mutableStateOf(false) }
 
     Box(
-        modifier = Modifier.fillMaxSize().background(SurfaceCanvas),
+        modifier = Modifier.fillMaxSize().background(SurfaceCanvas).safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -136,14 +138,11 @@ fun RegisterScreen(
                 .padding(horizontal = 20.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Request an account", style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    "Accounts remain pending until verified by an administrator.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Slate600,
-                )
-            }
+            GradientBanner(
+                eyebrow = "Join CampusFolio",
+                title = "Request access",
+                subtitle = "Choose your role. An admin will verify your account before you can sign in.",
+            )
 
             Card(
                 shape = RoundedCornerShape(22.dp),
@@ -151,7 +150,7 @@ fun RegisterScreen(
                 border = BorderStroke(1.dp, Slate200),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(modifier = Modifier.animateContentSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf("student" to "Student", "faculty" to "Faculty").forEach { (id, label) ->
                             val selected = role == id

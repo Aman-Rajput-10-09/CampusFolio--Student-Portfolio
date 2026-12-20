@@ -38,7 +38,7 @@ const TEAM_MEMBERS: TeamMember[] = [
     year: "Batch 2023-27",
     role: "Backend, GenAI & Full-Stack Engineer",
     headline: "",
-    avatarUrl: "/uploads/cba270d450264d34b99d194876b201fc.jpg",
+    avatarUrl: "/assets/team/ue238009.jpg",
     skills: [],
     linkedinUrl: "https://www.linkedin.com/in/aman-anand-65221b2a0/",
   },

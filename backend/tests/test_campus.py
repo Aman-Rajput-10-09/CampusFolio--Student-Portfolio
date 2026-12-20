@@ -58,7 +58,9 @@ async def test_feed_opt_in_and_ownership(client, db_session):
 
 
 @pytest.mark.asyncio
-async def test_notices_permissions_expiration_and_attribution(client, db_session):
+async def test_notices_permissions_expiration_and_attribution(client, db_session, monkeypatch):
+    pushes = []
+    monkeypatch.setattr("app.api.routes.campus.send_notice_push", pushes.append)
     student = await account(db_session, "Reader")
     admin = await account(db_session, "Editor", UserRole.ADMIN)
     faculty = await account(db_session, "Teacher", UserRole.FACULTY)
@@ -69,6 +71,9 @@ async def test_notices_permissions_expiration_and_attribution(client, db_session
         assert (await client.post(url, headers=faculty, json=payload | bad)).status_code == 422
     first = (await client.post(url, headers=admin, json=payload)).json()
     second = (await client.post(url, headers=faculty, json=payload | {"days": 17})).json()
+    events = (await client.get("/api/v1/notifications", headers=student)).json()["items"]
+    assert len(pushes) == 2
+    assert set(pushes) == {event["id"] for event in events if event["kind"] == "notice"}
     assert first["designation"] == "Administrator"
     assert second["designation"] == "Professor" and second["author_name"] == "Teacher"
     for item, days in [(first, 1), (second, 17)]:

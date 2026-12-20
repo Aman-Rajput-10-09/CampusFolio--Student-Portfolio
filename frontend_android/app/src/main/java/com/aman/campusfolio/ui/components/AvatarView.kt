@@ -1,6 +1,8 @@
 package com.aman.campusfolio.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -28,10 +30,12 @@ fun AvatarView(
     baseUrl: String,
     size: Dp = 44.dp,
     borderColor: Color = Color.White.copy(alpha = 0.85f),
+    bundledAsset: String? = null,
 ) {
     val palette = AvatarPresets.paletteFor(name)
     val initials = AvatarPresets.initialsFor(name)
-    val resolved = AppConfig.resolveMediaUrl(baseUrl, src)
+    val resolved = bundledAsset?.let { "file:///android_asset/$it" }
+        ?: AppConfig.resolveMediaUrl(baseUrl, src)
     val showImage = resolved != null && !resolved.endsWith(".svg", ignoreCase = true)
 
     val fallback: @Composable () -> Unit = {
@@ -52,7 +56,11 @@ fun AvatarView(
         }
     }
 
-    if (showImage) {
+    val portrait = AvatarPresets.drawable(src)
+    if (portrait != null) {
+        Image(painterResource(portrait), "$name avatar",
+            Modifier.size(size).clip(CircleShape).border(1.5.dp, borderColor, CircleShape))
+    } else if (showImage) {
         SubcomposeAsyncImage(
             model = resolved,
             contentDescription = "$name photo",

@@ -28,7 +28,8 @@ enum class AppDestination(
     companion object {
         fun forRole(role: UserRole): List<AppDestination> = when (role) {
             UserRole.FACULTY -> listOf(FEED, DIRECTORY, AI_BOT, NOTICES, CONTRIBUTIONS)
-            else -> listOf(FEED, PORTFOLIO, PEERS, NOTICES, CONTRIBUTIONS)
+            UserRole.ADMIN -> emptyList()
+            UserRole.STUDENT -> listOf(FEED, PORTFOLIO, PEERS, NOTICES, CONTRIBUTIONS)
         }
     }
 }

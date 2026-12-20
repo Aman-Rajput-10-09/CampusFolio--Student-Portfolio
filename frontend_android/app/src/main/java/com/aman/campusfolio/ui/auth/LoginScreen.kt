@@ -1,7 +1,9 @@
 package com.aman.campusfolio.ui.auth
 
 import com.aman.campusfolio.core.config.AppConfig
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +23,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Code
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Lock
 import com.aman.campusfolio.ui.components.CampusFolioMark
@@ -53,7 +56,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import com.aman.campusfolio.ui.components.CampusScene
+import com.aman.campusfolio.ui.components.arrive
+import com.aman.campusfolio.ui.theme.SurfaceCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -63,9 +73,7 @@ import androidx.compose.ui.unit.dp
 import com.aman.campusfolio.ui.components.ErrorBanner
 import com.aman.campusfolio.ui.team.TeamScreen
 import com.aman.campusfolio.ui.theme.Brand700
-import com.aman.campusfolio.ui.theme.Brand900
 import com.aman.campusfolio.ui.theme.Brand950
-import com.aman.campusfolio.ui.theme.Slate200
 import com.aman.campusfolio.ui.theme.Slate600
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,9 +81,31 @@ import com.aman.campusfolio.ui.theme.Slate600
 fun LoginScreen(
     state: AuthUiState,
     onLogin: (String, String) -> Unit,
+    onDismissAdminMessage: () -> Unit,
     onNavigateRegister: () -> Unit,
     onUpdateBaseUrl: (String) -> Unit,
 ) {
+    val scroll = rememberScrollState()
+    val lightBackground by androidx.compose.runtime.remember { androidx.compose.runtime.derivedStateOf { scroll.value > 0 } }
+    val view = LocalView.current
+    DisposableEffect(view, lightBackground) {
+        val window = (view.context as? android.app.Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val previous = controller?.isAppearanceLightStatusBars
+        controller?.isAppearanceLightStatusBars = lightBackground
+        onDispose { if (previous != null) controller.isAppearanceLightStatusBars = previous }
+    }
+    val uriHandler = LocalUriHandler.current
+    val loginUrl = "${AppConfig.DEFAULT_WEB_URL}/login"
+    var browserUnavailable by remember { mutableStateOf(false) }
+    fun openWebsite() {
+        try {
+            uriHandler.openUri(loginUrl)
+            onDismissAdminMessage()
+        } catch (_: IllegalArgumentException) {
+            browserUnavailable = true
+        }
+    }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
@@ -83,71 +113,41 @@ fun LoginScreen(
     var showTeamDialog by remember { mutableStateOf(false) }
     var urlInput by remember(state.baseUrl) { mutableStateOf(state.baseUrl) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Brand950, Brand900, Color(0xFFF4F7F6), Color(0xFFF4F7F6)))),
-        contentAlignment = Alignment.Center,
-    ) {
+    Box(Modifier.fillMaxSize().background(SurfaceCanvas).imePadding(), contentAlignment = Alignment.TopCenter) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 460.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 28.dp),
+            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth()
+                .verticalScroll(scroll).navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 260.dp).background(Brand950)) {
+                CampusScene(Modifier.matchParentSize())
                 Row(
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 22.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     CampusFolioMark()
-                    Column {
-                        Text(
-                            "CampusFolio",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = Color.White,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            "Student & Faculty Companion",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.72f),
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { showTeamDialog = true }) {
-                        Icon(Icons.Rounded.Code, contentDescription = "Team", tint = Color.White.copy(alpha = 0.85f))
-                    }
+                    Text("CampusFolio", style = MaterialTheme.typography.headlineSmall,
+                        color = Color.White, modifier = Modifier.weight(1f))
                     IconButton(onClick = { showServerDialog = true }) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Server URL", tint = Color.White.copy(alpha = 0.85f))
+                        Icon(Icons.Rounded.Settings, contentDescription = "Server URL", tint = Color.White)
                     }
                 }
             }
-
-            Spacer(Modifier.height(28.dp))
-
             Card(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(30.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                border = BorderStroke(1.dp, Slate200),
-                modifier = Modifier.fillMaxWidth(),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).offset(y = (-16).dp).arrive(),
             ) {
                 Column(
-                    modifier = Modifier.padding(24.dp),
+                    modifier = Modifier.padding(22.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Welcome back", style = MaterialTheme.typography.headlineSmall)
+                        Text("Welcome back", style = MaterialTheme.typography.displaySmall)
                         Text(
-                            "Sign in with your verified Student or Faculty account.",
+                            "Sign in with your student or faculty account.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Slate600,
                         )
@@ -190,7 +190,7 @@ fun LoginScreen(
                         onClick = { onLogin(email, password) },
                         enabled = !state.loading,
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
                     ) {
                         if (state.loading) {
                             CircularProgressIndicator(
@@ -205,10 +205,10 @@ fun LoginScreen(
                         }
                     }
 
-                    Row(
+                    androidx.compose.foundation.layout.FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
+                        itemVerticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("New to CampusFolio?", style = MaterialTheme.typography.bodyMedium, color = Slate600)
                         TextButton(onClick = onNavigateRegister) {
@@ -218,13 +218,36 @@ fun LoginScreen(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
-            Text(
-                "Admin access is available on the web portal only.",
-                style = MaterialTheme.typography.labelSmall,
-                color = Slate600,
-            )
+            TextButton(onClick = { openWebsite() }) {
+                Text("Admin sign-in · Website only ↗", color = Brand700)
+            }
+            TextButton(onClick = { showTeamDialog = true }) {
+                Text("Development Team", fontWeight = FontWeight.Bold, color = Brand700)
+            }
         }
+    }
+
+    state.adminMessage?.let { message ->
+        LaunchedEffect(message) {
+            password = ""
+            showPassword = false
+        }
+        AlertDialog(
+            onDismissRequest = onDismissAdminMessage,
+            title = { Text("Admin sign-in is website only") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { openWebsite() }) { Text("Open website") } },
+            dismissButton = { TextButton(onClick = onDismissAdminMessage) { Text("Close") } },
+        )
+    }
+
+    if (browserUnavailable) {
+        AlertDialog(
+            onDismissRequest = { browserUnavailable = false },
+            title = { Text("No browser available") },
+            text = { androidx.compose.foundation.text.selection.SelectionContainer { Text(loginUrl) } },
+            confirmButton = { TextButton(onClick = { browserUnavailable = false }) { Text("Close") } },
+        )
     }
 
     if (showTeamDialog) {

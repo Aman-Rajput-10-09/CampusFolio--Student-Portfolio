@@ -35,17 +35,19 @@ class TokenStore(context: Context) {
             prefs.edit().putBoolean(KEY_NOTIF_INIT, value).apply()
         }
 
-    var seenNotificationIds: Set<String>
-        get() = prefs.getStringSet(KEY_SEEN_NOTIFS, emptySet())?.toSet() ?: emptySet()
-        set(value) {
-            // Keep at most 100 recent IDs so preferences stay tiny
-            val trimmed = value.toList().takeLast(100).toSet()
-            prefs.edit().putStringSet(KEY_SEEN_NOTIFS, trimmed).apply()
-        }
+    // SharedPreferences string sets lose insertion order. Preserve the newest IDs
+    // so trimming the history never replays the same recent notifications.
+    val seenNotificationIds: Set<String>
+        get() = prefs.getString(KEY_SEEN_ORDERED, null)?.split(',')?.toSet()
+            ?: prefs.getStringSet(KEY_SEEN_NOTIFS, emptySet())?.toSet().orEmpty()
 
     fun markNotificationsSeen(ids: Collection<String>) {
         if (ids.isEmpty()) return
-        seenNotificationIds = seenNotificationIds + ids
+        val recent = ((seenNotificationIds - ids.toSet()).toList() + ids).takeLast(250)
+        val encoded = recent.joinToString(",")
+        if (prefs.getString(KEY_SEEN_ORDERED, null) != encoded) {
+            prefs.edit().putString(KEY_SEEN_ORDERED, encoded).remove(KEY_SEEN_NOTIFS).apply()
+        }
     }
 
     fun saveUser(user: User) {
@@ -80,6 +82,7 @@ class TokenStore(context: Context) {
             .remove(KEY_USER_AVATAR)
             .remove(KEY_NOTIF_INIT)
             .remove(KEY_SEEN_NOTIFS)
+            .remove(KEY_SEEN_ORDERED)
             .apply()
     }
 
@@ -88,6 +91,7 @@ class TokenStore(context: Context) {
         const val KEY_BASE_URL = "base_url"
         const val KEY_NOTIF_PROMPTED = "notif_prompted"
         const val KEY_NOTIF_INIT = "notif_initialized"
+        const val KEY_SEEN_ORDERED = "notification_history"
         const val KEY_SEEN_NOTIFS = "seen_notification_ids"
         const val KEY_USER_ID = "user_id"
         const val KEY_USER_EMAIL = "user_email"

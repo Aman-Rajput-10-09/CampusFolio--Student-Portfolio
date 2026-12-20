@@ -36,6 +36,24 @@ private fun imagePart(bytes: ByteArray) = MultipartBody.Part.createFormData(
     "file", "upload.jpg", bytes.toRequestBody("image/jpeg".toMediaType()),
 )
 
+internal fun NetworkResult<User>.mobileSession(
+    clear: () -> Unit,
+    save: (User) -> Unit,
+): NetworkResult<User> {
+    if (this is NetworkResult.Success) {
+        if (data.role == UserRole.ADMIN) {
+            clear()
+            return NetworkResult.Error(
+                "Admin accounts can only sign in on the CampusFolio website. The Android app is for students and faculty.",
+                code = 403,
+                adminWebOnly = true,
+            )
+        }
+        save(data)
+    }
+    return this
+}
+
 class AuthRepositoryImpl(
     private val api: AuthApi,
     private val tokenStore: TokenStore,
@@ -48,15 +66,9 @@ class AuthRepositoryImpl(
         val result = safeApiCall { api.login(LoginRequestDto(email.trim(), password)) }
         return when (result) {
             is NetworkResult.Success -> {
-                val user = result.data.user.toDomain()
-                if (user.role == UserRole.ADMIN) {
-                    NetworkResult.Error(
-                        "Admin accounts are managed on the CampusFolio web portal. Please sign in with a Student or Faculty account.",
-                    )
-                } else {
+                NetworkResult.Success(result.data.user.toDomain()).mobileSession(tokenStore::clearSession) { user ->
                     tokenStore.token = result.data.accessToken
                     tokenStore.saveUser(user)
-                    NetworkResult.Success(user)
                 }
             }
             is NetworkResult.Error -> result
@@ -109,26 +121,17 @@ class AuthRepositoryImpl(
 
     override suspend fun fetchMe(): NetworkResult<User> {
         val result = safeApiCall { api.me().toDomain() }
-        if (result is NetworkResult.Success) {
-            if (result.data.role == UserRole.ADMIN) {
-                tokenStore.clearSession()
-                return NetworkResult.Error("Admin accounts are available on the web portal only.")
-            }
-            tokenStore.saveUser(result.data)
-        }
-        return result
+        return result.mobileSession(tokenStore::clearSession, tokenStore::saveUser)
     }
 
     override suspend fun uploadAvatar(bytes: ByteArray): NetworkResult<User> {
         val result = safeApiCall { api.uploadAvatar(imagePart(bytes)).toDomain() }
-        if (result is NetworkResult.Success) tokenStore.saveUser(result.data)
-        return result
+        return result.mobileSession(tokenStore::clearSession, tokenStore::saveUser)
     }
 
     override suspend fun updateAvatar(avatarUrl: String?): NetworkResult<User> {
         val result = safeApiCall { api.updateAvatar(AvatarUpdateRequestDto(avatarUrl)).toDomain() }
-        if (result is NetworkResult.Success) tokenStore.saveUser(result.data)
-        return result
+        return result.mobileSession(tokenStore::clearSession, tokenStore::saveUser)
     }
 
     override fun getCachedUser(): User? = tokenStore.getCachedUser()

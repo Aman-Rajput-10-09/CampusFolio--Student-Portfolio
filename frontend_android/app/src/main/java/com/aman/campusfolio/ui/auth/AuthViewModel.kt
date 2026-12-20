@@ -20,6 +20,7 @@ data class AuthUiState(
     val user: User? = null,
     val loading: Boolean = false,
     val error: String? = null,
+    val adminMessage: String? = null,
     val registeredUser: User? = null,
     val allowedDepartments: List<String> = listOf("Information Technology"),
     val baseUrl: String = "",
@@ -32,6 +33,14 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
     init {
         restoreSession()
         loadRegistrationDepartments()
+    }
+
+    private fun handleAuthError(error: NetworkResult.Error) {
+        _state.update {
+            if (error.adminWebOnly) {
+                it.copy(user = null, loading = false, isCheckingSession = false, error = null, adminMessage = error.message)
+            } else it.copy(loading = false, error = error.message)
+        }
     }
 
     private fun restoreSession() {
@@ -48,7 +57,9 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
             when (val res = container.authRepository.fetchMe()) {
                 is NetworkResult.Success -> _state.update { it.copy(isCheckingSession = false, user = res.data) }
                 is NetworkResult.Error -> {
-                    if (res.code == 401 || res.code == 403) {
+                    if (res.adminWebOnly) {
+                        handleAuthError(res)
+                    } else if (res.code == 401 || res.code == 403) {
                         container.authRepository.logout()
                         _state.update { it.copy(isCheckingSession = false, user = null) }
                     } else {
@@ -79,9 +90,7 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
                 is NetworkResult.Success -> _state.update {
                     it.copy(loading = false, user = res.data, error = null)
                 }
-                is NetworkResult.Error -> _state.update {
-                    it.copy(loading = false, error = res.message)
-                }
+                is NetworkResult.Error -> handleAuthError(res)
             }
         }
     }
@@ -138,7 +147,7 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
                     _state.update { it.copy(user = res.data) }
                     onDone()
                 }
-                is NetworkResult.Error -> _state.update { it.copy(error = res.message) }
+                is NetworkResult.Error -> handleAuthError(res)
             }
         }
     }
@@ -150,7 +159,7 @@ class AuthViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun clearTransient() {
-        _state.update { it.copy(error = null, registeredUser = null) }
+        _state.update { it.copy(error = null, registeredUser = null, adminMessage = null) }
     }
 
     fun logout() {

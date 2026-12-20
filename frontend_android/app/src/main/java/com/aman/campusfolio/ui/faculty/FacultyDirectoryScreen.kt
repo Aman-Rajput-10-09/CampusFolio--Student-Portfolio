@@ -39,6 +39,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,6 +53,7 @@ import com.aman.campusfolio.ui.components.AvatarView
 import com.aman.campusfolio.ui.components.EmptyStateCard
 import com.aman.campusfolio.ui.components.ErrorBanner
 import com.aman.campusfolio.ui.components.GradientBanner
+import com.aman.campusfolio.ui.components.SectionArt
 import com.aman.campusfolio.ui.components.LoadingBox
 import com.aman.campusfolio.ui.components.PaginationBar
 import com.aman.campusfolio.ui.components.SkillChipsRow
@@ -91,6 +95,7 @@ fun FacultyDirectoryScreen(
         ) {
             item(span = { GridItemSpan(columns) }) {
                 GradientBanner(
+                    art = SectionArt.Directory,
                     eyebrow = "Faculty Talent Hub",
                     title = "Student Directory",
                     subtitle = "Filter ${state.students.size} active portfolios by batch, skill, or CGPA.",
@@ -102,49 +107,59 @@ fun FacultyDirectoryScreen(
                     OutlinedTextField(
                         value = state.query,
                         onValueChange = onQueryChange,
-                        placeholder = { Text("Search name, roll no, project…") },
+                        placeholder = { Text("Name or roll no…") },
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                         trailingIcon = {
-                            TextButton(onClick = onSearch) { Text("Go", fontWeight = FontWeight.Bold) }
+                            TextButton(onClick = onSearch) { Text("Search", fontWeight = FontWeight.Bold) }
                         },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedTextField(
-                            value = state.skill,
-                            onValueChange = onSkillChange,
-                            placeholder = { Text("Skill (e.g. FastAPI)") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1.2f).background(Color.White, RoundedCornerShape(14.dp)),
-                        )
-                        OutlinedTextField(
-                            value = state.minCgpa,
-                            onValueChange = onMinCgpaChange,
-                            placeholder = { Text("Min CGPA") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(0.8f).background(Color.White, RoundedCornerShape(14.dp)),
-                        )
+                    val active = listOf(state.skill, state.batch, state.minCgpa).count { it.isNotBlank() }
+                    val expanded = rememberSaveable { androidx.compose.runtime.mutableStateOf(active > 0) }
+                    TextButton(onClick = { expanded.value = !expanded.value }) {
+                        Icon(Icons.Rounded.Tune, null, modifier = Modifier.size(18.dp))
+                        Text(if (expanded.value) "  Hide filters" else if (active > 0) "  Filters ($active)" else "  Show filters")
                     }
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item {
-                            FilterChip(
-                                selected = state.batch.isEmpty(),
-                                onClick = { onBatchChange(""); onSearch() },
-                                label = { Text("All Batches") },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand700, selectedLabelColor = Color.White),
-                            )
-                        }
-                        items(BatchFormatter.BATCH_OPTIONS) { b ->
-                            FilterChip(
-                                selected = state.batch == b,
-                                onClick = { onBatchChange(b); onSearch() },
-                                label = { Text(b) },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand700, selectedLabelColor = Color.White),
-                            )
+                    AnimatedVisibility(visible = expanded.value) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(
+                                    value = state.skill,
+                                    onValueChange = onSkillChange,
+                                    placeholder = { Text("Skill (e.g. FastAPI)") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1.2f).background(Color.White, RoundedCornerShape(14.dp)),
+                                )
+                                OutlinedTextField(
+                                    value = state.minCgpa,
+                                    onValueChange = onMinCgpaChange,
+                                    placeholder = { Text("Min CGPA") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(0.8f).background(Color.White, RoundedCornerShape(14.dp)),
+                                )
+                            }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item {
+                                    FilterChip(
+                                        selected = state.batch.isEmpty(),
+                                        onClick = { onBatchChange(""); onSearch() },
+                                        label = { Text("All Batches") },
+                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand700, selectedLabelColor = Color.White),
+                                    )
+                                }
+                                items(BatchFormatter.BATCH_OPTIONS) { b ->
+                                    FilterChip(
+                                        selected = state.batch == b,
+                                        onClick = { onBatchChange(b); onSearch() },
+                                        label = { Text(b) },
+                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand700, selectedLabelColor = Color.White),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -165,10 +180,10 @@ fun FacultyDirectoryScreen(
             } else {
                 items(pageItems, key = { it.studentId }) { s ->
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(22.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.White),
                         border = BorderStroke(1.dp, Slate200),
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenStudent(s.studentId) },
+                        modifier = Modifier.animateItem().fillMaxWidth().clickable { onOpenStudent(s.studentId) },
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(

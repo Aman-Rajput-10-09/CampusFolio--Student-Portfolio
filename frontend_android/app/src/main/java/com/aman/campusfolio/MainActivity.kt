@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.aman.campusfolio.core.notifications.CampusNotificationHelper
+import com.aman.campusfolio.core.notifications.NoticeMessagingService
 import com.aman.campusfolio.ui.navigation.CampusFolioRoot
 import com.aman.campusfolio.ui.theme.CampusFolioTheme
 
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
                     contract = ActivityResultContracts.RequestPermission(),
                 ) { _ ->
                     container.tokenStore.notificationPrompted = true
+                    NoticeMessagingService.syncSubscription(this@MainActivity)
                 }
 
                 CampusFolioRoot(

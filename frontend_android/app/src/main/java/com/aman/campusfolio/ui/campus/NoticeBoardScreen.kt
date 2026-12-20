@@ -1,6 +1,10 @@
 package com.aman.campusfolio.ui.campus
 
+import com.aman.campusfolio.ui.theme.Brand700
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.aman.campusfolio.ui.components.EmptyStateCard
 import com.aman.campusfolio.ui.components.ErrorBanner
 import com.aman.campusfolio.ui.components.GradientBanner
+import com.aman.campusfolio.ui.components.SectionArt
 import com.aman.campusfolio.ui.components.LoadingBox
 import com.aman.campusfolio.ui.components.PaginationBar
 import com.aman.campusfolio.ui.theme.Rose700
@@ -71,9 +76,10 @@ fun NoticeBoardScreen(
     ) {
         item {
             GradientBanner(
+                art = SectionArt.Notices,
                 eyebrow = "Announcements",
                 title = "Notice Board",
-                subtitle = "Active notices from faculty and department administrators.",
+                subtitle = "Updates from faculty and your department.",
                 trailing = if (isFaculty) {
                     {
                         Button(onClick = { showComposer = true }) {
@@ -101,10 +107,10 @@ fun NoticeBoardScreen(
         } else {
             items(pageItems, key = { it.id }) { notice ->
                 Card(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     border = BorderStroke(1.dp, Slate200),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.animateItem().fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
@@ -119,20 +125,19 @@ fun NoticeBoardScreen(
                                 }
                             }
                         }
+                        Text(campusTime(notice.postedAt), style = MaterialTheme.typography.labelLarge, color = Brand700)
                         Text(notice.body, style = MaterialTheme.typography.bodyMedium, color = Slate600)
                         HorizontalDivider(color = Color(0xFFF1F5F9))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Column {
+                            Column(Modifier.weight(1f)) {
                                 Text(notice.authorName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                 Text(notice.designation, style = MaterialTheme.typography.labelSmall, color = Slate600)
                             }
-                            Text(
-                                "Expires ${notice.expiresAt.take(10)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Slate600,
+                            com.aman.campusfolio.ui.components.StatusPill(
+                                "Until ${campusTime(notice.expiresAt).substringBefore(" · ")}",
                             )
                         }
                     }
@@ -155,7 +160,7 @@ fun NoticeBoardScreen(
         var days by remember { mutableStateOf("7") }
         ModalBottomSheet(onDismissRequest = { showComposer = false }, containerColor = Color.White) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("Post a Notice", style = MaterialTheme.typography.titleLarge)
@@ -173,10 +178,18 @@ fun NoticeBoardScreen(
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Text("Keep this notice visible for", style = MaterialTheme.typography.titleMedium)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("1", "3", "7", "14").forEach { value ->
+                        FilterChip(selected = days == value, onClick = { days = value },
+                            label = { Text(if (value == "1") "1 day" else "$value days") })
+                    }
+                }
                 OutlinedTextField(
                     value = days,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                     onValueChange = { days = it.filter(Char::isDigit) },
-                    label = { Text("Visible for (days)") },
+                    label = { Text("Number of days") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -184,8 +197,9 @@ fun NoticeBoardScreen(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = { showComposer = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
                     Button(
+                        enabled = title.isNotBlank() && body.isNotBlank() && (days.toIntOrNull() ?: 0) > 0,
                         onClick = {
-                            onPostNotice(title, body, days.toIntOrNull() ?: 7) { showComposer = false }
+                            onPostNotice(title, body, days.toIntOrNull() ?: 0) { showComposer = false }
                         },
                         modifier = Modifier.weight(1f),
                     ) { Text("Publish") }
@@ -193,4 +207,13 @@ fun NoticeBoardScreen(
             }
         }
     }
+}
+
+
+private val campusDateFormat = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy · h:mm a")
+
+internal fun campusTime(raw: String): String = runCatching {
+    java.time.OffsetDateTime.parse(raw).atZoneSameInstant(java.time.ZoneId.systemDefault()).format(campusDateFormat)
+}.getOrElse {
+    runCatching { java.time.LocalDateTime.parse(raw).format(campusDateFormat) }.getOrDefault(raw)
 }

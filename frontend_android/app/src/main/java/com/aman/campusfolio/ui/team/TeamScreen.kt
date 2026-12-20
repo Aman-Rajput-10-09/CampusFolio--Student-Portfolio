@@ -46,8 +46,6 @@ import com.aman.campusfolio.domain.model.TeamMember
 import com.aman.campusfolio.ui.components.AvatarView
 import com.aman.campusfolio.ui.components.GradientBanner
 import com.aman.campusfolio.ui.components.SkillChipsRow
-import com.aman.campusfolio.ui.components.StatusPill
-import com.aman.campusfolio.ui.theme.Brand50
 import com.aman.campusfolio.ui.theme.Brand700
 import com.aman.campusfolio.ui.theme.Slate200
 import com.aman.campusfolio.ui.theme.Slate600
@@ -60,7 +58,7 @@ private val TEAM_MEMBERS = listOf(
         batch = "Batch 2023-27",
         role = "Backend, GenAI & Full-Stack Engineer",
         headline = "",
-        avatarPath = "/uploads/cba270d450264d34b99d194876b201fc.jpg",
+        avatarPath = "/assets/team/ue238009.jpg",
         skills = emptyList(),
         linkedinUrl = "https://www.linkedin.com/in/aman-anand-65221b2a0/",
     ),
@@ -132,9 +130,9 @@ fun TeamScreen(baseUrl: String) {
     ) {
         item {
             GradientBanner(
-                eyebrow = "Built for our College",
+                eyebrow = "Development team",
                 title = "Team CampusFolio",
-                subtitle = "Engineered for students to showcase real work, faculty to discover talent, and our department to publish annual newsletters.",
+                subtitle = "Meet the students behind the app.",
                 trailing = {
                     Icon(Icons.Rounded.Favorite, contentDescription = null, tint = Color(0xFFFDA4AF), modifier = Modifier.size(28.dp))
                 },
@@ -147,7 +145,7 @@ fun TeamScreen(baseUrl: String) {
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     border = BorderStroke(1.dp, Slate200),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column {
@@ -164,14 +162,15 @@ fun TeamScreen(baseUrl: String) {
                             ) {
                                 AvatarView(
                                     name = member.name,
-                                    src = member.avatarPath,
+                                    src = null,
+                                    bundledAsset = member.avatarPath.substringAfterLast('/'),
                                     baseUrl = baseUrl,
                                     size = 76.dp,
                                     borderColor = Brand700.copy(alpha = 0.35f),
                                 )
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    StatusPill(member.role, Brand50, Brand700)
                                     Text(member.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                                    Text(member.role, style = MaterialTheme.typography.bodyMedium, color = Slate600)
                                     Text("Roll No: ${member.rollNumber}", style = MaterialTheme.typography.labelLarge, color = Brand700)
                                     Text("${member.department} • ${member.batch}", style = MaterialTheme.typography.labelSmall, color = Slate600)
                                 }

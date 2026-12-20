@@ -36,7 +36,11 @@ import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -66,6 +70,7 @@ import com.aman.campusfolio.domain.model.StudentPortfolio
 import com.aman.campusfolio.ui.components.AvatarView
 import com.aman.campusfolio.ui.components.ErrorBanner
 import com.aman.campusfolio.ui.components.GradientBanner
+import com.aman.campusfolio.ui.components.SectionArt
 import com.aman.campusfolio.ui.components.LoadingBox
 import com.aman.campusfolio.ui.components.SkillChipsRow
 import com.aman.campusfolio.ui.components.StatusPill
@@ -116,6 +121,7 @@ fun StudentPortfolioScreen(
         if (profile != null) {
             item {
                 GradientBanner(
+                    art = SectionArt.Profile,
                     eyebrow = profile.rollNumber,
                     title = profile.fullName,
                     subtitle = listOfNotNull(
@@ -125,11 +131,11 @@ fun StudentPortfolioScreen(
                         profile.cgpa?.let { "CGPA %.2f".format(it) },
                     ).joinToString(" • "),
                     trailing = {
-                        AvatarView(name = profile.fullName, src = profile.avatarUrl, baseUrl = baseUrl, size = 62.dp)
+                        AvatarView(name = profile.fullName, src = profile.avatarUrl, baseUrl = baseUrl, size = 78.dp)
                     },
                     bottomContent = {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { showEditProfile = true }) {
+                            Button(onClick = { showEditProfile = true }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Brand50, contentColor = Brand700)) {
                                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Edit profile")
@@ -143,8 +149,30 @@ fun StudentPortfolioScreen(
             }
 
             item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(
+                        "Projects" to profile.projects.size,
+                        "Milestones" to profile.achievements.size,
+                        "Skills" to profile.skills.size,
+                    ).forEach { (label, count) ->
+                        androidx.compose.material3.Surface(
+                            modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp), color = Color.White,
+                        ) {
+                            Column(Modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                androidx.compose.animation.AnimatedContent(count, label = "Portfolio count") {
+                                    Text(it.toString(), style = MaterialTheme.typography.headlineSmall, color = Brand700)
+                                }
+                                Text(label, style = MaterialTheme.typography.labelLarge, color = Slate600)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (profile.headline.isNotBlank() || profile.bio.isNotBlank() || profile.skills.isNotEmpty() ||
+                listOf(profile.githubUrl, profile.linkedinUrl, profile.portfolioUrl).any { it?.startsWith("http") == true }) item {
                 Card(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     border = BorderStroke(1.dp, Slate200),
                     modifier = Modifier.fillMaxWidth(),
@@ -165,7 +193,7 @@ fun StudentPortfolioScreen(
                             profile.portfolioUrl?.takeIf { it.startsWith("http") }?.let { "Website" to it },
                         )
                         if (links.isNotEmpty()) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 links.forEach { (label, url) ->
                                     TextButton(onClick = {
                                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -202,7 +230,7 @@ fun StudentPortfolioScreen(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     border = BorderStroke(1.dp, Slate200),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.animateItem().fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -253,7 +281,7 @@ fun StudentPortfolioScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Achievements & Internships (${profile.achievements.size})", style = MaterialTheme.typography.titleLarge)
+                    Text("Achievements & internships (${profile.achievements.size})", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                     Button(onClick = { showAddAchievement = true }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
@@ -268,7 +296,7 @@ fun StudentPortfolioScreen(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     border = BorderStroke(1.dp, Slate200),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.animateItem().fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -451,17 +479,14 @@ private fun AddProjectSheet(
             OutlinedTextField(desc, { desc = it }, label = { Text("What you built & results") }, minLines = 3, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(repo, { repo = it }, label = { Text("Source code URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(live, { live = it }, label = { Text("Live demo URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = share, onCheckedChange = { share = it })
-                Text("Also share on Campus Feed", style = MaterialTheme.typography.bodyMedium)
-            }
+            FeedVisibility(share) { share = it }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Cancel") }
                 Button(
                     enabled = !busy && title.isNotBlank(),
                     onClick = { onSave(title, desc, stack, repo, live, share, onDismiss) },
                     modifier = Modifier.weight(1f),
-                ) { Text(if (busy) "Saving…" else "Save project") }
+                ) { Text(if (busy) "Saving…" else if (share) "Save & share" else "Save project") }
             }
         }
     }
@@ -511,18 +536,34 @@ private fun AddAchievementSheet(
             OutlinedTextField(issuer, { issuer = it }, label = { Text("Issuer / Company") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(achievedOn, { achievedOn = it }, label = { Text("Date (YYYY-MM)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(desc, { desc = it }, label = { Text("Description & impact") }, minLines = 2, modifier = Modifier.fillMaxWidth())
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = share, onCheckedChange = { share = it })
-                Text("Also share on Campus Feed", style = MaterialTheme.typography.bodyMedium)
-            }
+            FeedVisibility(share) { share = it }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.weight(1f)) { Text("Cancel") }
                 Button(
                     enabled = !busy && title.isNotBlank(),
                     onClick = { onSave(title, category, issuer, desc, achievedOn, share, onDismiss) },
                     modifier = Modifier.weight(1f),
-                ) { Text(if (busy) "Saving…" else "Save entry") }
+                ) { Text(if (busy) "Saving…" else if (share) "Save & share" else "Save entry") }
             }
+        }
+    }
+}
+
+@Composable
+private fun FeedVisibility(shared: Boolean, onChange: (Boolean) -> Unit) {
+    val background = animateColorAsState(if (shared) Brand50 else Color(0xFFF2F5F8), label = "Sharing choice")
+    androidx.compose.material3.Surface(
+        color = background.value, shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth().toggleable(shared, role = Role.Switch, onValueChange = onChange),
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f).animateContentSize()) {
+                Text("Share on Campus Feed", style = MaterialTheme.typography.titleMedium)
+                Text(if (shared) "Students and faculty will see this post." else "Save to your portfolio without posting.",
+                    style = MaterialTheme.typography.bodyMedium, color = Slate600)
+            }
+            Switch(checked = shared, onCheckedChange = null)
         }
     }
 }

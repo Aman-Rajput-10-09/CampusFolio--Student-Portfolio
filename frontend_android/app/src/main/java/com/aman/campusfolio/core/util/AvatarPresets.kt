@@ -1,6 +1,7 @@
 package com.aman.campusfolio.core.util
 
 import androidx.compose.ui.graphics.Color
+import com.aman.campusfolio.R
 
 data class AvatarPalette(
     val bgTop: Color,
@@ -9,20 +10,29 @@ data class AvatarPalette(
 )
 
 object AvatarPresets {
-    val PRESET_PATHS = listOf(
-        "/assets/portraits/dev.svg",
-        "/assets/portraits/maya.svg",
-        "/assets/portraits/tara.svg",
-        "/assets/portraits/zain.svg",
-        "/assets/portraits/aarav.svg",
-        "/assets/portraits/ananya.svg",
-        "/assets/portraits/kabir.svg",
-        "/assets/portraits/meera.svg",
-        "/assets/portraits/rohan.svg",
-        "/assets/portraits/priya.svg",
-        "/assets/portraits/vikram.svg",
-        "/assets/portraits/isha.svg",
+    private val portraits = mapOf(
+        "/assets/portraits/dev.svg" to R.drawable.portrait_dev,
+        "/assets/portraits/maya.svg" to R.drawable.portrait_maya,
+        "/assets/portraits/tara.svg" to R.drawable.portrait_tara,
+        "/assets/portraits/zain.svg" to R.drawable.portrait_zain,
+        "/assets/portraits/aarav.svg" to R.drawable.portrait_aarav,
+        "/assets/portraits/ananya.svg" to R.drawable.portrait_ananya,
+        "/assets/portraits/kabir.svg" to R.drawable.portrait_kabir,
+        "/assets/portraits/meera.svg" to R.drawable.portrait_meera,
+        "/assets/portraits/rohan.svg" to R.drawable.portrait_rohan,
+        "/assets/portraits/priya.svg" to R.drawable.portrait_priya,
+        "/assets/portraits/vikram.svg" to R.drawable.portrait_vikram,
+        "/assets/portraits/isha.svg" to R.drawable.portrait_isha,
     )
+
+    val paths = portraits.keys.toList()
+
+    fun presetPath(url: String?): String? {
+        val path = url?.substringBefore('?')?.substringBefore('#') ?: return null
+        return paths.firstOrNull { path == it || (path.startsWith("https://") || path.startsWith("http://")) && path.endsWith(it) }
+    }
+
+    fun drawable(url: String?) = portraits[presetPath(url)]
 
     private val PALETTES = listOf(
         AvatarPalette(Color(0xFF0F766E), Color(0xFF14B8A6), Color.White),
@@ -49,11 +59,5 @@ object AvatarPresets {
             .take(2)
             .joinToString("") { it.first().uppercase() }
             .ifEmpty { "?" }
-    }
-
-    fun isUploadedPhoto(url: String?): Boolean {
-        if (url.isNullOrBlank()) return false
-        return url.startsWith("/uploads/") ||
-            ((url.startsWith("http://") || url.startsWith("https://")) && !url.contains("/assets/portraits/"))
     }
 }

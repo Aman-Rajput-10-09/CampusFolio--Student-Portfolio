@@ -1,7 +1,8 @@
 package com.aman.campusfolio.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -40,8 +40,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aman.campusfolio.ui.theme.Brand50
 import com.aman.campusfolio.ui.theme.Brand700
-import com.aman.campusfolio.ui.theme.Brand900
-import com.aman.campusfolio.ui.theme.Brand950
 import com.aman.campusfolio.ui.theme.Rose50
 import com.aman.campusfolio.ui.theme.Rose700
 import com.aman.campusfolio.ui.theme.Slate200
@@ -53,37 +51,31 @@ fun GradientBanner(
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
+    art: SectionArt? = null,
     trailing: (@Composable () -> Unit)? = null,
     bottomContent: (@Composable () -> Unit)? = null,
 ) {
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(26.dp),
         color = Color.Transparent,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().animateContentSize(),
     ) {
-        Box(
-            modifier = Modifier
-                .background(Brush.linearGradient(listOf(Brand950, Brand900, Color(0xFF0F5E59))))
-                .padding(20.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box {
+            if (art == null) CampusScene(Modifier.matchParentSize(), compact = true)
+            else SectionIllustration(art, Modifier.matchParentSize())
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Surface(
-                            color = Color.White.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(50),
-                        ) {
-                            Text(
-                                text = eyebrow.uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF99F6E4),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                        }
+                        Text(
+                            text = eyebrow.uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            letterSpacing = 1.4.sp,
+                            color = art?.accent ?: Color(0xFF96F4D8),
+                        )
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = title,
@@ -94,7 +86,8 @@ fun GradientBanner(
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.8f),
+                            color = Color.White.copy(alpha = 0.92f),
+                            modifier = Modifier.padding(end = if (trailing == null) 64.dp else 0.dp),
                         )
                     }
                     if (trailing != null) {
@@ -113,14 +106,14 @@ fun StatusPill(
     label: String,
     containerColor: Color = Brand50,
     contentColor: Color = Brand700,
+    icon: ImageVector? = null,
 ) {
     Surface(color = containerColor, shape = RoundedCornerShape(50)) {
-        Text(
-            text = label,
-            color = contentColor,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (icon != null) Icon(icon, null, tint = contentColor, modifier = Modifier.size(15.dp))
+            Text(label, color = contentColor, style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
 
@@ -135,8 +128,7 @@ fun SkillChipsRow(skills: List<String>, maxItems: Int = 5) {
         skills.take(maxItems).forEach { skill ->
             Surface(
                 color = Brand50,
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, Brand700.copy(alpha = 0.15f)),
+                shape = RoundedCornerShape(12.dp),
             ) {
                 Text(
                     text = skill,
@@ -149,7 +141,7 @@ fun SkillChipsRow(skills: List<String>, maxItems: Int = 5) {
         if (skills.size > maxItems) {
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(12.dp),
             ) {
                 Text(
                     text = "+${skills.size - maxItems}",
@@ -212,7 +204,9 @@ fun EmptyStateCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(icon, contentDescription = null, tint = Brand700, modifier = Modifier.size(34.dp))
+            Surface(shape = RoundedCornerShape(24.dp), color = Brand50) {
+                Icon(icon, null, tint = Brand700, modifier = Modifier.padding(18.dp).size(32.dp))
+            }
             Text(text = title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             Text(
                 text = subtitle,

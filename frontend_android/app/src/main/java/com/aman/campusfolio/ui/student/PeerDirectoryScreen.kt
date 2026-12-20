@@ -44,6 +44,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,6 +59,7 @@ import com.aman.campusfolio.ui.components.AvatarView
 import com.aman.campusfolio.ui.components.EmptyStateCard
 import com.aman.campusfolio.ui.components.ErrorBanner
 import com.aman.campusfolio.ui.components.GradientBanner
+import com.aman.campusfolio.ui.components.SectionArt
 import com.aman.campusfolio.ui.components.LoadingBox
 import com.aman.campusfolio.ui.components.PaginationBar
 import com.aman.campusfolio.ui.components.SkillChipsRow
@@ -93,9 +97,10 @@ fun PeerDirectoryScreen(
         ) {
             item(span = { GridItemSpan(columns) }) {
                 GradientBanner(
-                    eyebrow = "Peer Network",
+                    art = SectionArt.Directory,
+                    eyebrow = "Student network",
                     title = "Explore Peers",
-                    subtitle = "Browse fellow students' projects, skills, and achievements.",
+                    subtitle = "Find classmates who share your interests.",
                 )
             }
 
@@ -105,40 +110,50 @@ fun PeerDirectoryScreen(
                         OutlinedTextField(
                             value = state.peerQuery,
                             onValueChange = onQueryChange,
-                            placeholder = { Text("Search name, headline, project…") },
+                            placeholder = { Text("Name or project…") },
                             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                             trailingIcon = {
-                                TextButton(onClick = onSearch) { Text("Go", fontWeight = FontWeight.Bold) }
+                                TextButton(onClick = onSearch) { Text("Search", fontWeight = FontWeight.Bold) }
                             },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f).background(Color.White, RoundedCornerShape(14.dp)),
                         )
                     }
-                    OutlinedTextField(
-                        value = state.peerSkill,
-                        onValueChange = onSkillChange,
-                        placeholder = { Text("Filter by skill (e.g. Python, React)") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)),
-                    )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item {
-                            FilterChip(
-                                selected = state.peerBatch.isEmpty(),
-                                onClick = { onBatchChange(""); onSearch() },
-                                label = { Text("All Batches") },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand700, selectedLabelColor = Color.White),
+                    val active = listOf(state.peerSkill, state.peerBatch).count { it.isNotBlank() }
+                    val expanded = rememberSaveable { androidx.compose.runtime.mutableStateOf(active > 0) }
+                    TextButton(onClick = { expanded.value = !expanded.value }) {
+                        Icon(Icons.Rounded.Tune, null, modifier = Modifier.size(18.dp))
+                        Text(if (expanded.value) "  Hide filters" else if (active > 0) "  Filters ($active)" else "  Show filters")
+                    }
+                    AnimatedVisibility(visible = expanded.value) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = state.peerSkill,
+                                onValueChange = onSkillChange,
+                                placeholder = { Text("Filter by skill (e.g. Python, React)") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)),
                             )
-                        }
-                        items(BatchFormatter.BATCH_OPTIONS) { b ->
-                            FilterChip(
-                                selected = state.peerBatch == b,
-                                onClick = { onBatchChange(b); onSearch() },
-                                label = { Text(b) },
-                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand700, selectedLabelColor = Color.White),
-                            )
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item {
+                                    FilterChip(
+                                        selected = state.peerBatch.isEmpty(),
+                                        onClick = { onBatchChange(""); onSearch() },
+                                        label = { Text("All Batches") },
+                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand700, selectedLabelColor = Color.White),
+                                    )
+                                }
+                                items(BatchFormatter.BATCH_OPTIONS) { b ->
+                                    FilterChip(
+                                        selected = state.peerBatch == b,
+                                        onClick = { onBatchChange(b); onSearch() },
+                                        label = { Text(b) },
+                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Brand700, selectedLabelColor = Color.White),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -159,10 +174,10 @@ fun PeerDirectoryScreen(
             } else {
                 items(pageItems, key = { it.studentId }) { peer ->
                     Card(
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(22.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.White),
                         border = BorderStroke(1.dp, Slate200),
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenPeer(peer.studentId) },
+                        modifier = Modifier.animateItem().fillMaxWidth().clickable { onOpenPeer(peer.studentId) },
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(

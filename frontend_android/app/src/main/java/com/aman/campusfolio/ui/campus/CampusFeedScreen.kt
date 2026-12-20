@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +41,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.animateContentSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -84,11 +90,11 @@ fun CampusFeedScreen(
     ) {
         item {
             GradientBanner(
-                eyebrow = "Live Campus Stream",
+                eyebrow = "Community",
                 title = "Campus Feed",
-                subtitle = "Explore projects, internships, and achievements shared by students.",
+                subtitle = "See what your classmates are building and celebrating.",
                 trailing = {
-                    IconButton(onClick = onRefresh) {
+                    androidx.compose.material3.FilledTonalIconButton(onClick = onRefresh, colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.White.copy(alpha = .2f))) {
                         Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = Color.White)
                     }
                 },
@@ -103,7 +109,7 @@ fun CampusFeedScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = Brand700, modifier = Modifier.size(16.dp))
-                        Text("Top Skills", style = MaterialTheme.typography.titleMedium)
+                        Text("Popular skills", style = MaterialTheme.typography.titleMedium)
                     }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(state.topSkills, key = { it.skill }) { item ->
@@ -143,7 +149,7 @@ fun CampusFeedScreen(
                     placeholder = { Text("Search posts or students…") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = {
-                        TextButton(onClick = onSearch) { Text("Go", fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = onSearch) { Text("Search", fontWeight = FontWeight.Bold) }
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -152,6 +158,7 @@ fun CampusFeedScreen(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(listOf("all", "projects", "internships", "achievements")) { key ->
                         FilterChip(
+                            shape = RoundedCornerShape(50),
                             selected = state.topic == key,
                             onClick = { onTopicChange(key) },
                             label = { Text(key.replaceFirstChar { it.uppercase() }) },
@@ -179,7 +186,7 @@ fun CampusFeedScreen(
             }
         } else {
             items(state.posts, key = { "${it.kind}_${it.id}" }) { post ->
-                FeedPostCard(post = post, baseUrl = baseUrl)
+                FeedPostCard(post = post, baseUrl = baseUrl, modifier = Modifier.animateItem())
             }
             item {
                 PaginationBar(
@@ -194,13 +201,15 @@ fun CampusFeedScreen(
     }
 }
 
+private data class PostStyle(val label: String, val background: Color, val tint: Color, val icon: ImageVector)
+
 @Composable
-private fun FeedPostCard(post: FeedPost, baseUrl: String) {
+private fun FeedPostCard(post: FeedPost, baseUrl: String, modifier: Modifier) {
     val context = LocalContext.current
     val (badgeLabel, badgeBg, badgeFg, icon) = when {
-        post.kind == "project" -> listOf("Project", Brand50, Brand700, Icons.Rounded.Code)
-        post.category.equals("internship", ignoreCase = true) -> listOf("Internship", Indigo50, Indigo700, Icons.Rounded.Work)
-        else -> listOf("Achievement", Amber100, Amber600, Icons.Rounded.EmojiEvents)
+        post.kind == "project" -> PostStyle("Project", Brand50, Brand700, Icons.Rounded.Code)
+        post.category.equals("internship", ignoreCase = true) -> PostStyle("Internship", Indigo50, Indigo700, Icons.Rounded.Work)
+        else -> PostStyle("Achievement", Amber100, Amber600, Icons.Rounded.EmojiEvents)
     }
 
     Card(
@@ -208,7 +217,7 @@ private fun FeedPostCard(post: FeedPost, baseUrl: String) {
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = BorderStroke(1.dp, Slate200),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -225,19 +234,32 @@ private fun FeedPostCard(post: FeedPost, baseUrl: String) {
                     Column {
                         Text(post.authorName, style = MaterialTheme.typography.titleMedium)
                         Text(post.department, style = MaterialTheme.typography.labelSmall, color = Slate600)
+                        if (post.sharedAt.isNotBlank()) Text(campusTime(post.sharedAt), style = MaterialTheme.typography.labelSmall, color = Slate600)
                     }
                 }
                 StatusPill(
-                    label = badgeLabel as String,
-                    containerColor = badgeBg as Color,
-                    contentColor = badgeFg as Color,
+                    label = badgeLabel,
+                    icon = icon,
+                    containerColor = badgeBg,
+                    contentColor = badgeFg,
                 )
             }
 
             Text(post.title, style = MaterialTheme.typography.titleLarge)
 
             if (post.description.isNotBlank()) {
-                Text(post.description, style = MaterialTheme.typography.bodyMedium, color = Slate600)
+                var expanded by rememberSaveable(post.id) { mutableStateOf(false) }
+                var truncated by androidx.compose.runtime.remember(post.description) { mutableStateOf(false) }
+                Column(Modifier.animateContentSize()) {
+                    Text(post.description, style = MaterialTheme.typography.bodyMedium, color = Slate600,
+                        maxLines = if (expanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { if (!expanded) truncated = it.hasVisualOverflow })
+                    if (truncated || expanded) {
+                        TextButton(onClick = { expanded = !expanded }) {
+                            Text(if (expanded) "Show less" else "Read more")
+                        }
+                    }
+                }
             }
 
             if (post.techStack.isNotEmpty()) {
@@ -254,9 +276,9 @@ private fun FeedPostCard(post: FeedPost, baseUrl: String) {
                 post.liveUrl?.takeIf { it.startsWith("http") }?.let { "Live demo" to it },
             )
             if (links.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     links.forEach { (label, url) ->
-                        TextButton(
+                        androidx.compose.material3.FilledTonalButton(
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                             onClick = {
                                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }

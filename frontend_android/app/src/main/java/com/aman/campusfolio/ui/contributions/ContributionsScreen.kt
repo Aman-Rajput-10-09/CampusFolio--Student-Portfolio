@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -58,6 +57,7 @@ import com.aman.campusfolio.domain.model.ContributionEntry
 import com.aman.campusfolio.ui.components.EmptyStateCard
 import com.aman.campusfolio.ui.components.ErrorBanner
 import com.aman.campusfolio.ui.components.GradientBanner
+import com.aman.campusfolio.ui.components.SectionArt
 import com.aman.campusfolio.ui.components.LoadingBox
 import com.aman.campusfolio.ui.components.StatusPill
 import com.aman.campusfolio.ui.theme.Amber100
@@ -112,9 +112,10 @@ fun ContributionsScreen(
     ) {
         item {
             GradientBanner(
-                eyebrow = "Annual Department Newsletter",
-                title = "Newsletter Contributions",
-                subtitle = "Pick the right category, save a draft anytime, and submit for editorial review.",
+                art = SectionArt.Stories,
+                eyebrow = "Department newsletter",
+                title = "Your stories",
+                subtitle = "Tap + to write. Select a section to filter your entries.",
             )
         }
 
@@ -131,10 +132,10 @@ fun ContributionsScreen(
             val selected = state.activeGroup == groupName
 
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
                 border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Brand700 else Slate200),
-                modifier = Modifier
+                modifier = Modifier.animateItem()
                     .fillMaxWidth()
                     .clickable { onSelectGroup(if (selected) "all" else groupName) },
             ) {
@@ -143,30 +144,30 @@ fun ContributionsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    StatusPill(label = "$count", containerColor = colors.first, contentColor = colors.second)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(icon, contentDescription = null, tint = colors.second, modifier = Modifier.size(16.dp))
-                            Text(groupName, style = MaterialTheme.typography.titleMedium)
-                        }
-                        Text(desc, style = MaterialTheme.typography.bodyMedium, color = Slate600)
+                    androidx.compose.material3.Surface(shape = RoundedCornerShape(15.dp), color = colors.first) {
+                        Icon(icon, null, tint = colors.second, modifier = Modifier.padding(11.dp).size(22.dp))
                     }
-                    Button(
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(groupName, style = MaterialTheme.typography.titleMedium)
+                        Text(desc, style = MaterialTheme.typography.bodyMedium, color = Slate600)
+                        if (count > 0) StatusPill(if (count == 1) "1 entry" else "$count entries", colors.first, colors.second)
+                    }
+                    androidx.compose.material3.FilledTonalIconButton(
                         onClick = {
                             editingEntry = null
                             editingGroup = groupName
                         },
+                        colors = androidx.compose.material3.IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = colors.first, contentColor = colors.second),
                     ) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(2.dp))
-                        Text("Submit")
+                        Icon(Icons.Rounded.Add, contentDescription = "Write a story for $groupName")
                     }
                 }
             }
         }
 
         item {
+            Text("My contributions", style = MaterialTheme.typography.titleLarge)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf("" to "All", "submitted" to "Submitted", "approved" to "Approved", "returned" to "Returned", "draft" to "Draft")) { (key, label) ->
                     FilterChip(
@@ -185,7 +186,7 @@ fun ContributionsScreen(
                 EmptyStateCard(
                     icon = Icons.Rounded.Article,
                     title = "No submissions yet",
-                    subtitle = "Tap Submit on any category card above to share your story.",
+                    subtitle = "Tap + next to a section to start a story.",
                 )
             }
         } else {
@@ -200,7 +201,7 @@ fun ContributionsScreen(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     border = BorderStroke(1.dp, Slate200),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.animateItem().fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
@@ -272,7 +273,7 @@ private fun SubmissionEditorSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             StatusPill(groupName)
-            Text("Submit to ${selectedSection.name}", style = MaterialTheme.typography.titleLarge)
+            Text("Write for ${selectedSection.name}", style = MaterialTheme.typography.titleLarge)
 
             if (sections.size > 1) {
                 ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {

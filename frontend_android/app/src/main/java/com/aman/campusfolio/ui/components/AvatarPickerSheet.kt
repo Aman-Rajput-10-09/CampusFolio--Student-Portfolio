@@ -1,48 +1,34 @@
 package com.aman.campusfolio.ui.components
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.result.PickVisualMediaRequest
-import coil.compose.AsyncImage
 import android.net.Uri
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.aman.campusfolio.core.util.AvatarPresets
 import com.aman.campusfolio.ui.theme.Brand50
 import com.aman.campusfolio.ui.theme.Brand700
@@ -60,132 +46,127 @@ fun AvatarPickerSheet(
     error: String?,
     onSave: (String?, Uri?) -> Unit,
 ) {
-    var draft by remember { mutableStateOf(currentAvatarUrl) }
-    var photo by remember { mutableStateOf<Uri?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) {
-        if (it != null) photo = it
+    val current = AvatarPresets.presetPath(currentAvatarUrl) ?: currentAvatarUrl
+    var draft by rememberSaveable { mutableStateOf(current) }
+    var photo by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        if (uri != null) photo = uri
     }
-    val uploaded = AvatarPresets.isUploadedPhoto(draft)
+    fun choose(path: String?) {
+        photo = null
+        draft = path
+    }
 
-    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, containerColor = Color.White) {
-        Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text("Choose your avatar", style = MaterialTheme.typography.titleLarge)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ModalBottomSheet(
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        onDismissRequest = { if (!busy) onDismiss() },
+        containerColor = Color.White,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (photo != null) {
-                    AsyncImage(model = photo, contentDescription = "New photo preview", modifier = Modifier.size(60.dp))
-                } else AvatarView(name = userName, src = draft, baseUrl = baseUrl, size = 60.dp)
-                Column {
-                    Text(userName, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        when {
-                            photo != null -> "New photo selected"
-                            uploaded -> "Uploaded profile photo"
-                            draft != null -> "Custom avatar selected"
-                            else -> "Auto-assigned avatar"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Slate600,
-                    )
-                }
-            }
-
-            OutlinedButton(enabled = !busy, onClick = {
-                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }) { Text("Choose photo from gallery") }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (photo != null) {
-                TextButton(enabled = !busy, onClick = { photo = null }) { Text("Discard selected photo") }
-            } else if (uploaded) {
-                Surface(
-                    color = Color(0xFFF8FAFC),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, Slate200),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            "You already have an uploaded photo. Remove it if you'd like to pick an avatar instead.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Slate600,
-                        )
-                        OutlinedButton(onClick = { draft = null }) {
-                            Text("Remove uploaded photo")
-                        }
-                    }
-                }
-            } else {
+                Text("Your profile picture", style = MaterialTheme.typography.headlineSmall)
+                Text("Pick an avatar or use your own photo.", color = Slate600)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Text("Avatar options", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                val pool = AvatarPresets.PRESET_PATHS.filter { it != draft }
-                                draft = pool.randomOrNull()
+                    if (photo != null) {
+                        AsyncImage(
+                            model = photo, contentDescription = "Selected photo preview",
+                            contentScale = ContentScale.Crop, modifier = Modifier.size(68.dp).clip(CircleShape),
+                        )
+                    } else {
+                        AvatarView(name = userName, src = draft, baseUrl = baseUrl, size = 68.dp)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(userName, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            when {
+                                photo != null -> "New photo"
+                                draft == null -> "Initials"
+                                draft == current -> "Current picture"
+                                else -> "Avatar preview"
                             },
-                        ) {
-                            Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.size(4.dp))
-                            Text("Random")
-                        }
-                        if (draft != null) {
-                            OutlinedButton(onClick = { draft = null }) { Text("Auto") }
-                        }
+                            style = MaterialTheme.typography.bodyMedium, color = Slate600,
+                        )
                     }
                 }
-
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
-                    modifier = Modifier.fillMaxWidth().height(210.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    itemsIndexed(AvatarPresets.PRESET_PATHS) { idx, path ->
-                        val selected = draft == path
-                        Surface(
-                            color = if (selected) Brand50 else Color.White,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Brand700 else Slate200),
-                            modifier = Modifier.clickable { draft = path },
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(vertical = 10.dp),
-                            ) {
-                                AvatarView(name = "Option ${idx + 1}", src = path, baseUrl = baseUrl, size = 46.dp)
-                                if (selected) {
-                                    Icon(
-                                        Icons.Rounded.CheckCircle,
-                                        contentDescription = "Selected",
-                                        tint = Brand700,
-                                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(16.dp),
-                                    )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Avatars", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    TextButton(
+                        enabled = !busy,
+                        onClick = { choose(AvatarPresets.paths.filterNot { it == draft }.random()) },
+                    ) {
+                        Icon(Icons.Rounded.Shuffle, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Shuffle")
+                    }
+                }
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AvatarPresets.paths.chunked(4).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { path ->
+                                val selected = photo == null && draft == path
+                                val zoom by animateFloatAsState(if (selected) 1.1f else 1f, label = "Avatar selection")
+                                val shape = RoundedCornerShape(18.dp)
+                                Surface(
+                                    color = if (selected) Brand50 else Color.White,
+                                    border = if (selected) BorderStroke(2.dp, Brand700) else BorderStroke(1.dp, Slate200),
+                                    shape = shape,
+                                    modifier = Modifier.weight(1f).clip(shape).selectable(
+                                        selected = selected, enabled = !busy, role = Role.RadioButton,
+                                        onClick = { choose(path) },
+                                    ),
+                                ) {
+                                    Box(Modifier.height(70.dp), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.scale(zoom)) {
+                                            AvatarView(
+                                                name = path.substringAfterLast('/').substringBefore('.').replaceFirstChar { it.uppercase() },
+                                                src = path, baseUrl = baseUrl, size = 52.dp,
+                                            )
+                                        }
+                                        if (selected) Icon(
+                                            Icons.Rounded.CheckCircle, null, tint = Brand700,
+                                            modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(18.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    OutlinedButton(enabled = !busy, onClick = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }) {
+                        Icon(Icons.Rounded.PhotoLibrary, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Gallery photo")
+                    }
+                    TextButton(enabled = !busy && (draft != null || photo != null), onClick = { choose(null) }) {
+                        Text("Use initials")
+                    }
+                }
+                if (photo != null) {
+                    TextButton(enabled = !busy, onClick = { photo = null }) { Text("Discard selected photo") }
+                }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, maxLines = 3) }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(enabled = !busy, onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                Button(enabled = !busy, onClick = { onSave(draft, photo) }, modifier = Modifier.weight(1f)) { Text(if (busy) "Saving…" else "Save avatar") }
+                Button(
+                    enabled = !busy && (photo != null || draft != current),
+                    onClick = { onSave(if (photo == null) draft else null, photo) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(when {
+                        busy -> "Saving…"
+                        photo != null -> "Save photo"
+                        draft == null -> "Save initials"
+                        else -> "Save avatar"
+                    })
+                }
             }
         }
     }

@@ -83,12 +83,12 @@ class FacultyViewModel(private val container: AppContainer) : ViewModel() {
         _state.update { it.copy(selectedStudent = null) }
     }
 
-    fun queryRag(prompt: String, topK: Int = 5, minCgpa: String = "") {
+    fun queryRag(prompt: String, topK: Int, department: String?, minCgpa: Double?) {
         val trimmed = prompt.trim()
         if (trimmed.isEmpty() || _state.value.ragLoading) return
         _state.update { it.copy(ragLoading = true, ragPendingQuery = trimmed, error = null) }
         viewModelScope.launch {
-            when (val res = container.facultyRepository.queryRag(trimmed, topK, null, minCgpa.toDoubleOrNull())) {
+            when (val res = container.facultyRepository.queryRag(trimmed, topK, department, minCgpa)) {
                 is NetworkResult.Success -> _state.update {
                     it.copy(ragLoading = false, ragPendingQuery = "", ragHistory = it.ragHistory + res.data)
                 }

@@ -1,17 +1,14 @@
 package com.aman.campusfolio.ui.navigation
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Code
@@ -22,6 +19,26 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.aman.campusfolio.ui.components.CampusFolioMark
+import com.aman.campusfolio.ui.theme.Brand100
+import com.aman.campusfolio.ui.theme.Slate600
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
@@ -42,16 +59,21 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aman.campusfolio.core.network.NetworkResult
-import com.aman.campusfolio.core.notifications.CampusNotificationHelper
+import com.aman.campusfolio.core.notifications.NotificationDelivery
+import com.aman.campusfolio.core.notifications.NoticeMessagingService
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.aman.campusfolio.di.AppContainer
 import com.aman.campusfolio.domain.model.NotificationItem
 import com.aman.campusfolio.domain.model.UserRole
@@ -63,7 +85,6 @@ import com.aman.campusfolio.ui.campus.CampusViewModel
 import com.aman.campusfolio.ui.campus.NoticeBoardScreen
 import com.aman.campusfolio.ui.components.AvatarPickerSheet
 import com.aman.campusfolio.ui.components.AvatarView
-import com.aman.campusfolio.ui.components.LoadingBox
 import com.aman.campusfolio.ui.components.NotificationSheet
 import com.aman.campusfolio.ui.contributions.ContributionsScreen
 import com.aman.campusfolio.ui.contributions.ContributionsViewModel
@@ -106,13 +127,24 @@ fun CampusFolioRoot(
 
     if (authState.isCheckingSession) {
         Box(modifier = Modifier.fillMaxSize().background(SurfaceCanvas), contentAlignment = Alignment.Center) {
-            LoadingBox("Starting CampusFolio…")
+            CampusFolioMark(Modifier.size(76.dp))
         }
         return
     }
 
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val appContext = LocalContext.current.applicationContext
     val user = authState.user
+    LaunchedEffect(user?.id, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            NoticeMessagingService.syncSubscription(appContext)
+        }
+    }
     if (user == null) {
+        androidx.activity.compose.BackHandler(enabled = showRegister) {
+            authVm.clearTransient()
+            showRegister = false
+        }
         if (showRegister) {
             RegisterScreen(
                 state = authState,
@@ -127,6 +159,7 @@ fun CampusFolioRoot(
             LoginScreen(
                 state = authState,
                 onLogin = authVm::login,
+                onDismissAdminMessage = authVm::clearTransient,
                 onNavigateRegister = {
                     authVm.clearTransient()
                     showRegister = true
@@ -155,34 +188,36 @@ fun CampusFolioRoot(
 
     val isFaculty = user.role == UserRole.FACULTY
     val navItems = remember(user.role) { AppDestination.forRole(user.role) }
+    val screenState = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     var currentDest by remember(user.role) { mutableStateOf(AppDestination.FEED) }
+    var previousDest by remember(user.role) { mutableStateOf(AppDestination.FEED) }
+    androidx.activity.compose.BackHandler(enabled = currentDest == AppDestination.TEAM) {
+        currentDest = previousDest
+    }
 
     var showNotifications by remember { mutableStateOf(false) }
     var showAvatarSheet by remember { mutableStateOf(false) }
     var notifications by remember { mutableStateOf<List<NotificationItem>>(emptyList()) }
     var unreadCount by remember { mutableStateOf(0) }
 
-    suspend fun refreshNotifications(notifyNew: Boolean = false) {
+    val refreshLock = remember(user.id) { Mutex() }
+    suspend fun refreshNotifications() = refreshLock.withLock {
+        val token = container.authRepository.getToken() ?: return@withLock
+        val before = notifications
         val res = container.notificationRepository.fetchNotifications(25)
-        if (res is NetworkResult.Success) {
+        if (res is NetworkResult.Success && container.authRepository.getToken() == token) {
             val fetched = res.data.items
-            val store = container.tokenStore
-            if (!store.notificationsInitialized) {
-                store.markNotificationsSeen(fetched.map { it.id })
-                store.notificationsInitialized = true
-            } else if (notifyNew) {
-                val seen = store.seenNotificationIds
-                val fresh = fetched.filter { !it.isRead && it.id !in seen }
-                if (fresh.isNotEmpty()) {
-                    fresh.asReversed().forEach { item ->
-                        CampusNotificationHelper.showLiveNotification(context, item)
-                    }
-                    snackbarHostState.showSnackbar(fresh.first().title)
-                    store.markNotificationsSeen(fresh.map { it.id })
-                }
+            // A live event can arrive while the HTTP snapshot is in flight.
+            val racing = notifications.filter { item ->
+                before.none { it.id == item.id } && fetched.none { it.id == item.id }
             }
-            notifications = fetched
-            unreadCount = res.data.unreadCount
+            val fresh = NotificationDelivery.deliver(context, token, fetched)
+            if (fetched.any { item -> item.kind == "notice" && notifications.none { it.id == item.id } }) {
+                campusVm.loadNotices()
+            }
+            notifications = (racing + fetched).take(25)
+            unreadCount = res.data.unreadCount + racing.count { !it.isRead }
+            fresh.firstOrNull()?.let { scope.launch { snackbarHostState.showSnackbar(it.title) } }
         }
     }
 
@@ -196,7 +231,6 @@ fun CampusFolioRoot(
 
     // Load role-specific data once per signed-in user
     LaunchedEffect(user.id) {
-        refreshNotifications()
         campusVm.refreshAll()
         contribVm.load()
         if (isFaculty) facultyVm.loadStudents()
@@ -206,33 +240,34 @@ fun CampusFolioRoot(
         }
     }
 
-    // Live SSE notification listener + automatic reconnect
-    LaunchedEffect(user.id, authState.baseUrl) {
-        while (true) {
-            val token = container.authRepository.getToken() ?: break
-            runCatching {
-                container.streamClient.observe(authState.baseUrl, token).collect { incoming ->
-                    if (notifications.none { it.id == incoming.id }) {
-                        notifications = (listOf(incoming) + notifications).take(25)
-                        unreadCount += 1
-                    }
-                    val seen = container.tokenStore.seenNotificationIds
-                    if (incoming.id !in seen) {
-                        container.tokenStore.markNotificationsSeen(listOf(incoming.id))
-                        CampusNotificationHelper.showLiveNotification(context, incoming)
-                        snackbarHostState.showSnackbar(incoming.title)
-                    }
+    // Refresh immediately on every return, including when another server handled the post.
+    LaunchedEffect(user.id, authState.baseUrl, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            launch {
+                while (isActive) {
+                    refreshNotifications()
+                    delay(10_000)
                 }
             }
-            delay(8_000)
-        }
-    }
-
-    // Reliable foreground polling fallback (works on Vercel serverless where SSE drops)
-    LaunchedEffect(user.id, authState.baseUrl) {
-        while (true) {
-            delay(20_000)
-            refreshNotifications(notifyNew = true)
+            while (isActive) {
+                val token = container.authRepository.getToken() ?: break
+                try {
+                    container.streamClient.observe(authState.baseUrl, token).collect { incoming ->
+                        if (token != container.authRepository.getToken()) return@collect
+                        if (notifications.none { it.id == incoming.id }) {
+                            notifications = (listOf(incoming) + notifications).take(25)
+                            unreadCount += 1
+                            if (incoming.kind == "notice") campusVm.loadNotices()
+                        }
+                        if (NotificationDelivery.deliver(context, token, listOf(incoming), live = true).isNotEmpty()) {
+                            launch { snackbarHostState.showSnackbar(incoming.title) }
+                        }
+                    }
+                } catch (_: java.io.IOException) {
+                    // Periodic refresh stays active while the event stream reconnects.
+                }
+                delay(3_000)
+            }
         }
     }
 
@@ -247,6 +282,18 @@ fun CampusFolioRoot(
         }
     }
 
+    var accountMenu by remember { mutableStateOf(false) }
+    var confirmLogout by remember { mutableStateOf(false) }
+    if (confirmLogout) {
+        AlertDialog(
+            onDismissRequest = { confirmLogout = false },
+            title = { Text("Sign out of CampusFolio?") },
+            text = { Text(user.email) },
+            confirmButton = { TextButton(onClick = authVm::logout) { Text("Sign out", color = Rose700) } },
+            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Cancel") } },
+        )
+    }
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
 
@@ -258,13 +305,16 @@ fun CampusFolioRoot(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White),
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Campus", fontWeight = FontWeight.ExtraBold, color = Color(0xFF0F2F36))
-                            Text("Folio", fontWeight = FontWeight.ExtraBold, color = Brand700)
+                            CampusFolioMark(Modifier.size(34.dp))
+                            Text("CampusFolio", style = MaterialTheme.typography.titleLarge, maxLines = 1)
                         }
                     },
                     actions = {
-                        IconButton(onClick = { currentDest = AppDestination.TEAM }) {
-                            Icon(Icons.Rounded.Code, contentDescription = "Team", tint = if (currentDest == AppDestination.TEAM) Brand700 else Color(0xFF475569))
+                        IconButton(onClick = {
+                            if (currentDest != AppDestination.TEAM) previousDest = currentDest
+                            currentDest = AppDestination.TEAM
+                        }) {
+                            Icon(Icons.Rounded.Code, contentDescription = "Development Team", tint = if (currentDest == AppDestination.TEAM) Brand700 else Color(0xFF475569))
                         }
                         IconButton(onClick = {
                             showNotifications = true
@@ -282,28 +332,48 @@ fun CampusFolioRoot(
                                 Icon(Icons.Rounded.Notifications, contentDescription = "Notifications")
                             }
                         }
-                        Box(
-                            modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .clip(CircleShape)
-                                .clickable { showAvatarSheet = true },
-                        ) {
-                            AvatarView(name = user.fullName, src = user.avatarUrl, baseUrl = authState.baseUrl, size = 34.dp)
-                        }
-                        IconButton(onClick = authVm::logout) {
-                            Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = "Sign out")
+                        Box {
+                            IconButton(onClick = { accountMenu = true },
+                                modifier = Modifier.semantics { contentDescription = "Account menu" }) {
+                                AvatarView(name = user.fullName, src = user.avatarUrl, baseUrl = authState.baseUrl, size = 36.dp)
+                            }
+                            DropdownMenu(expanded = accountMenu, onDismissRequest = { accountMenu = false }) {
+                                Text(user.fullName, style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+                                DropdownMenuItem(text = { Text("Choose avatar or photo") }, onClick = {
+                                    accountMenu = false
+                                    showAvatarSheet = true
+                                })
+                                DropdownMenuItem(text = { Text("Sign out", color = Rose700) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = Rose700) },
+                                    onClick = {
+                                        accountMenu = false
+                                        confirmLogout = true
+                                    })
+                            }
                         }
                     },
                 )
             },
             bottomBar = {
                 if (!useRail) {
-                    NavigationBar(containerColor = Color.White) {
+                    NavigationBar(containerColor = Color.White, tonalElevation = 0.dp) {
                         navItems.forEach { dest ->
                             NavigationBarItem(
+                                colors = NavigationBarItemDefaults.colors(
+                                    indicatorColor = Brand100, selectedIconColor = Brand700,
+                                    selectedTextColor = Brand700, unselectedIconColor = Slate600,
+                                    unselectedTextColor = Slate600,
+                                ),
                                 selected = currentDest == dest,
                                 onClick = { currentDest = dest },
-                                icon = { Icon(dest.icon, contentDescription = dest.label) },
+                                icon = {
+                                    val zoom by animateFloatAsState(
+                                        if (currentDest == dest) 1.12f else 1f,
+                                        spring(dampingRatio = .55f, stiffness = 480f), label = "Tab emphasis",
+                                    )
+                                    Icon(dest.icon, null, Modifier.scale(zoom))
+                                },
                                 label = { Text(dest.label, style = MaterialTheme.typography.labelSmall) },
                             )
                         }
@@ -318,97 +388,114 @@ fun CampusFolioRoot(
                             NavigationRailItem(
                                 selected = currentDest == dest,
                                 onClick = { currentDest = dest },
-                                icon = { Icon(dest.icon, contentDescription = dest.label) },
+                                icon = {
+                                    val zoom by animateFloatAsState(
+                                        if (currentDest == dest) 1.12f else 1f,
+                                        spring(dampingRatio = .55f, stiffness = 480f), label = "Tab emphasis",
+                                    )
+                                    Icon(dest.icon, null, Modifier.scale(zoom))
+                                },
                                 label = { Text(dest.label) },
                             )
                         }
                     }
                 }
 
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    when (currentDest) {
-                        AppDestination.FEED -> CampusFeedScreen(
-                            state = campusState,
-                            baseUrl = authState.baseUrl,
-                            onTopicChange = campusVm::setTopic,
-                            onQueryChange = campusVm::setQuery,
-                            onSearch = campusVm::searchFeed,
-                            onPageChange = campusVm::loadFeed,
-                            onRefresh = campusVm::refreshAll,
-                            onSkillClick = { skill ->
-                                if (isFaculty) {
-                                    facultyVm.applySkillFilter(skill)
-                                    currentDest = AppDestination.DIRECTORY
-                                } else {
-                                    studentVm.applySkillFilter(skill)
-                                    currentDest = AppDestination.PEERS
-                                }
-                            },
-                        )
+                AnimatedContent(
+                    targetState = currentDest,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    transitionSpec = {
+                        val direction = if (navItems.indexOf(targetState) > navItems.indexOf(initialState)) 1 else -1
+                        (fadeIn(tween(220, 45)) + slideInHorizontally(tween(270)) { direction * it / 10 })
+                            .togetherWith(fadeOut(tween(105)) + slideOutHorizontally(tween(160)) { -direction * it / 14 })
+                    },
+                    label = "Campus destination",
+                ) { destination ->
+                    screenState.SaveableStateProvider("${user.id}/${destination.route}") {
+                        when (destination) {
+                            AppDestination.FEED -> CampusFeedScreen(
+                                state = campusState,
+                                baseUrl = authState.baseUrl,
+                                onTopicChange = campusVm::setTopic,
+                                onQueryChange = campusVm::setQuery,
+                                onSearch = campusVm::searchFeed,
+                                onPageChange = campusVm::loadFeed,
+                                onRefresh = campusVm::refreshAll,
+                                onSkillClick = { skill ->
+                                    if (isFaculty) {
+                                        facultyVm.applySkillFilter(skill)
+                                        currentDest = AppDestination.DIRECTORY
+                                    } else {
+                                        studentVm.applySkillFilter(skill)
+                                        currentDest = AppDestination.PEERS
+                                    }
+                                },
+                            )
 
-                        AppDestination.NOTICES -> NoticeBoardScreen(
-                            state = campusState,
-                            isFaculty = isFaculty,
-                            onPostNotice = campusVm::postNotice,
-                            onDeleteNotice = campusVm::deleteNotice,
-                            onPageChange = campusVm::setNoticesPage,
-                        )
+                            AppDestination.NOTICES -> NoticeBoardScreen(
+                                state = campusState,
+                                isFaculty = isFaculty,
+                                onPostNotice = campusVm::postNotice,
+                                onDeleteNotice = campusVm::deleteNotice,
+                                onPageChange = campusVm::setNoticesPage,
+                            )
 
-                        AppDestination.PORTFOLIO -> StudentPortfolioScreen(
-                            state = studentState,
-                            baseUrl = authState.baseUrl,
-                            onEditProfile = { dept, prog, batch, cgpa, headline, bio, skills, gh, li, web, sum, done ->
-                                studentVm.updateProfile(dept, prog, batch, cgpa, headline, bio, skills, gh, li, web, sum, done)
-                            },
-                            onAddProject = studentVm::addProject,
-                            onDeleteProject = studentVm::deleteProject,
-                            onAddAchievement = studentVm::addAchievement,
-                            onUploadCertificate = studentVm::uploadCertificate,
-                            onDeleteAchievement = studentVm::deleteAchievement,
-                            onToggleShare = studentVm::toggleShare,
-                            onOpenAvatarPicker = { showAvatarSheet = true },
-                        )
+                            AppDestination.PORTFOLIO -> StudentPortfolioScreen(
+                                state = studentState,
+                                baseUrl = authState.baseUrl,
+                                onEditProfile = { dept, prog, batch, cgpa, headline, bio, skills, gh, li, web, sum, done ->
+                                    studentVm.updateProfile(dept, prog, batch, cgpa, headline, bio, skills, gh, li, web, sum, done)
+                                },
+                                onAddProject = studentVm::addProject,
+                                onDeleteProject = studentVm::deleteProject,
+                                onAddAchievement = studentVm::addAchievement,
+                                onUploadCertificate = studentVm::uploadCertificate,
+                                onDeleteAchievement = studentVm::deleteAchievement,
+                                onToggleShare = studentVm::toggleShare,
+                                onOpenAvatarPicker = { showAvatarSheet = true },
+                            )
 
-                        AppDestination.PEERS -> PeerDirectoryScreen(
-                            state = studentState,
-                            baseUrl = authState.baseUrl,
-                            onQueryChange = { studentVm.setPeerFilters(query = it) },
-                            onBatchChange = { studentVm.setPeerFilters(batch = it) },
-                            onSkillChange = { studentVm.setPeerFilters(skill = it) },
-                            onSearch = studentVm::loadPeers,
-                            onPageChange = studentVm::setPeerPage,
-                            onOpenPeer = studentVm::openPeer,
-                            onDismissPeer = studentVm::dismissPeer,
-                        )
+                            AppDestination.PEERS -> PeerDirectoryScreen(
+                                state = studentState,
+                                baseUrl = authState.baseUrl,
+                                onQueryChange = { studentVm.setPeerFilters(query = it) },
+                                onBatchChange = { studentVm.setPeerFilters(batch = it) },
+                                onSkillChange = { studentVm.setPeerFilters(skill = it) },
+                                onSearch = studentVm::loadPeers,
+                                onPageChange = studentVm::setPeerPage,
+                                onOpenPeer = studentVm::openPeer,
+                                onDismissPeer = studentVm::dismissPeer,
+                            )
 
-                        AppDestination.DIRECTORY -> FacultyDirectoryScreen(
-                            state = facultyState,
-                            baseUrl = authState.baseUrl,
-                            onQueryChange = { facultyVm.setFilters(query = it) },
-                            onBatchChange = { facultyVm.setFilters(batch = it) },
-                            onSkillChange = { facultyVm.setFilters(skill = it) },
-                            onMinCgpaChange = { facultyVm.setFilters(minCgpa = it) },
-                            onSearch = facultyVm::loadStudents,
-                            onPageChange = facultyVm::setPage,
-                            onOpenStudent = facultyVm::openStudent,
-                            onDismissStudent = facultyVm::dismissStudent,
-                        )
+                            AppDestination.DIRECTORY -> FacultyDirectoryScreen(
+                                state = facultyState,
+                                baseUrl = authState.baseUrl,
+                                onQueryChange = { facultyVm.setFilters(query = it) },
+                                onBatchChange = { facultyVm.setFilters(batch = it) },
+                                onSkillChange = { facultyVm.setFilters(skill = it) },
+                                onMinCgpaChange = { facultyVm.setFilters(minCgpa = it) },
+                                onSearch = facultyVm::loadStudents,
+                                onPageChange = facultyVm::setPage,
+                                onOpenStudent = facultyVm::openStudent,
+                                onDismissStudent = facultyVm::dismissStudent,
+                            )
 
-                        AppDestination.AI_BOT -> FacultyRagBotScreen(
-                            state = facultyState,
-                            baseUrl = authState.baseUrl,
-                            onQuery = { facultyVm.queryRag(it) },
-                            onClearChat = facultyVm::clearRagChat,
-                        )
+                            AppDestination.AI_BOT -> FacultyRagBotScreen(
+                                state = facultyState,
+                                baseUrl = authState.baseUrl,
+                                onQuery = facultyVm::queryRag,
+                                onClearChat = facultyVm::clearRagChat,
+                            )
 
-                        AppDestination.CONTRIBUTIONS -> ContributionsScreen(
-                            state = contribState,
-                            onSelectGroup = contribVm::setActiveGroup,
-                            onSelectStatus = contribVm::setStatusFilter,
-                            onSave = contribVm::saveSubmission,
-                        )
+                            AppDestination.CONTRIBUTIONS -> ContributionsScreen(
+                                state = contribState,
+                                onSelectGroup = contribVm::setActiveGroup,
+                                onSelectStatus = contribVm::setStatusFilter,
+                                onSave = contribVm::saveSubmission,
+                            )
 
-                        AppDestination.TEAM -> TeamScreen(baseUrl = authState.baseUrl)
+                            AppDestination.TEAM -> TeamScreen(baseUrl = authState.baseUrl)
+                        }
                     }
                 }
             }

@@ -1,20 +1,21 @@
 package com.aman.campusfolio.ui.faculty
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -43,12 +44,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aman.campusfolio.core.util.BatchFormatter
 import com.aman.campusfolio.ui.components.AvatarView
 import com.aman.campusfolio.ui.components.ErrorBanner
 import com.aman.campusfolio.ui.components.GradientBanner
+import com.aman.campusfolio.ui.components.SectionArt
 import com.aman.campusfolio.ui.components.SkillChipsRow
 import com.aman.campusfolio.ui.components.StatusPill
 import com.aman.campusfolio.ui.theme.Brand50
@@ -71,11 +72,58 @@ private val STARTER_PROMPTS = listOf(
 fun FacultyRagBotScreen(
     state: FacultyUiState,
     baseUrl: String,
-    onQuery: (String) -> Unit,
+    onQuery: (String, Int, String?, Double?) -> Unit,
     onClearChat: () -> Unit,
 ) {
-    var input by remember { mutableStateOf("") }
+    var input by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
+    var topK by rememberSaveable { mutableStateOf(5) }
+    var department by rememberSaveable { mutableStateOf("") }
+    var minimum by rememberSaveable { mutableStateOf("") }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    fun submit(prompt: String) {
+        onQuery(prompt, topK, department.ifBlank { null }, minimum.toDoubleOrNull())
+    }
+
+    if (showFilters) {
+        var count by rememberSaveable { mutableStateOf(topK) }
+        var dept by rememberSaveable { mutableStateOf(department) }
+        var grade by rememberSaveable { mutableStateOf(minimum) }
+        val valid = grade.isBlank() || grade.toDoubleOrNull()?.let { it in 0.0..10.0 } == true
+        AlertDialog(
+            onDismissRequest = { showFilters = false },
+            title = { Text("Portfolio search filters") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Apply to your next questions and suggestions.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(3, 5, 10).forEach { k ->
+                            FilterChip(selected = count == k, onClick = { count = k }, label = { Text("Top $k") })
+                        }
+                    }
+                    OutlinedTextField(dept, { dept = it }, singleLine = true, label = { Text("Department (optional)") })
+                    OutlinedTextField(grade, { grade = it }, singleLine = true, isError = !valid,
+                        label = { Text("Minimum CGPA (0–10)") })
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = valid, onClick = {
+                    topK = count
+                    department = dept.trim()
+                    minimum = grade.trim()
+                    showFilters = false
+                }) { Text("Apply") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    topK = 5
+                    department = ""
+                    minimum = ""
+                    showFilters = false
+                }) { Text("Reset") }
+            },
+        )
+    }
 
     LaunchedEffect(state.ragHistory.size, state.ragLoading) {
         if (state.ragHistory.isNotEmpty() || state.ragLoading) {
@@ -92,9 +140,10 @@ fun FacultyRagBotScreen(
         ) {
             item {
                 GradientBanner(
-                    eyebrow = "AI Talent Discovery",
-                    title = "AI Portfolio Assistant",
-                    subtitle = "Describe skills, projects, or research to rank student portfolios.",
+                    art = SectionArt.Assistant,
+                    eyebrow = "Faculty tools",
+                    title = "Portfolio AI",
+                    subtitle = "Find students by skills, projects or research.",
                     trailing = if (state.ragHistory.isNotEmpty()) {
                         {
                             IconButton(onClick = onClearChat) {
@@ -114,7 +163,7 @@ fun FacultyRagBotScreen(
                                 shape = RoundedCornerShape(14.dp),
                                 colors = CardDefaults.cardColors(containerColor = Color.White),
                                 border = BorderStroke(1.dp, Slate200),
-                                modifier = Modifier.fillMaxWidth().clickable { onQuery(prompt) },
+                                modifier = Modifier.fillMaxWidth().clickable { submit(prompt) },
                             ) {
                                 Row(
                                     modifier = Modifier.padding(14.dp),
@@ -131,7 +180,7 @@ fun FacultyRagBotScreen(
             }
 
             items(state.ragHistory) { turn ->
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.animateItem(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // User bubble
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                         Surface(
@@ -195,8 +244,10 @@ fun FacultyRagBotScreen(
                                         contentColor = if (good) Emerald700 else Brand700,
                                     )
                                 }
+                                val meter = remember(match) { androidx.compose.animation.core.Animatable(0f) }
+                                LaunchedEffect(meter) { meter.animateTo(pct / 100f, androidx.compose.animation.core.tween(550)) }
                                 LinearProgressIndicator(
-                                    progress = { pct / 100f },
+                                    progress = { meter.value },
                                     modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)),
                                     color = if (good) Emerald700 else Brand700,
                                     trackColor = Color(0xFFF1F5F9),
@@ -234,6 +285,10 @@ fun FacultyRagBotScreen(
             state.error?.let { item { ErrorBanner(it) } }
         }
 
+        TextButton(onClick = { showFilters = true }) {
+            Text(listOfNotNull("Filters · Top $topK", department.takeIf { it.isNotBlank() },
+                minimum.takeIf { it.isNotBlank() }?.let { "CGPA ≥ $it" }).joinToString(" · "))
+        }
         // Pinned bottom chat composer
         Surface(
             color = Color.White,
@@ -260,7 +315,7 @@ fun FacultyRagBotScreen(
                     IconButton(
                         enabled = input.isNotBlank() && !state.ragLoading,
                         onClick = {
-                            onQuery(input)
+                            submit(input)
                             input = ""
                         },
                     ) {

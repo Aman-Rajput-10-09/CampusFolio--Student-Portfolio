@@ -3,7 +3,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 android {
+    // Package the same portraits as the web Team page for offline use.
+    sourceSets["main"].assets.srcDir("../../frontend/public/assets/team")
     namespace = "com.aman.campusfolio"
     compileSdk {
         version = release(37)
@@ -36,6 +40,8 @@ android {
 }
 
 dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
+    implementation(libs.firebase.messaging)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

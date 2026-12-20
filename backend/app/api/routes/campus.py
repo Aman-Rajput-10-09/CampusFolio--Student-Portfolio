@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, or_, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,6 +11,7 @@ from app.models.notice import Notice
 from app.models.profile import Achievement, FacultyProfile, Project, StudentProfile
 from app.models.user import AccountStatus, User, UserRole
 from app.services.notification_service import publish_notification
+from app.services.notice_push import send_notice_push
 
 router = APIRouter(prefix="/campus", tags=["campus"])
 staff = require_roles(UserRole.FACULTY, UserRole.ADMIN)
@@ -180,7 +181,8 @@ async def notices(user: User = Depends(get_current_user), db: AsyncSession = Dep
 
 @router.post("/notices", status_code=201)
 async def post_notice(
-    payload: NoticeCreate, user: User = Depends(staff), db: AsyncSession = Depends(get_db),
+    payload: NoticeCreate, background_tasks: BackgroundTasks,
+    user: User = Depends(staff), db: AsyncSession = Depends(get_db),
 ):
     designation = "Administrator"
     if user.role == UserRole.FACULTY:
@@ -194,7 +196,7 @@ async def post_notice(
     db.add(notice)
     await db.commit()
     await db.refresh(notice)
-    await publish_notification(
+    event = await publish_notification(
         db,
         kind="notice",
         title=f"Notice: {notice.title}",
@@ -202,6 +204,7 @@ async def post_notice(
         link=f"/notices#{notice.id}",
         actor_id=user.id,
     )
+    background_tasks.add_task(send_notice_push, event.id)
     return notice_view(notice, user)
 
 

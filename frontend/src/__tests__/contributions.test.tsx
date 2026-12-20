@@ -37,9 +37,13 @@ it("requires feedback to return a submission and sends its current version", asy
   localStorage.setItem("campusfolio_token", "mock");
   const requests = vi.spyOn(globalThis, "fetch").mockImplementation(async url => String(url).includes("/auth/me")
     ? json({ role: "admin", full_name: "Editor" })
-    : json({ catalog, entries: [{ author: "Member", entry: {
-      section: "Clubs & societies", id: "abc", title: "Welcome event", version: 3, status: "submitted", details: {}
-    } }] }));
+    : json({
+      catalog, entries: [{
+        author: "Member", entry: {
+          section: "Clubs & societies", id: "abc", title: "Welcome event", version: 3, status: "submitted", details: {}
+        }
+      }]
+    }));
   render(<MemoryRouter><AuthProvider><ContributionsPage /></AuthProvider></MemoryRouter>);
   const button = await screen.findByRole("button", { name: "Return for changes" });
   expect(button).toBeDisabled();
