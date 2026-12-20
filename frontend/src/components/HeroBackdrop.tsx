@@ -10,7 +10,7 @@ export function HeroBackdrop() {
         muted
         loop
         playsInline
-        preload="auto"
+        preload="metadata"
         poster="/assets/campus-print.png"
         className="h-full w-full object-cover"
       >

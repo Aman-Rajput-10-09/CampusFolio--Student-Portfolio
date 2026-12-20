@@ -1,7 +1,6 @@
 import os
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 
@@ -14,8 +13,8 @@ engine_kwargs: dict[str, object] = {
 }
 
 if os.getenv("VERCEL") or os.getenv("VERCEL_ENV"):
-    engine_kwargs["poolclass"] = NullPool
-    engine_kwargs.pop("pool_pre_ping", None)
+    # Small bounded pool reuses TLS connections on warm Vercel containers against Neon's PgBouncer pooler
+    engine_kwargs.update(pool_size=2, max_overflow=3, pool_recycle=60)
 
 engine = create_async_engine(
     settings.async_database_url,
