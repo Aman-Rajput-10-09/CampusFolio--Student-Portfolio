@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
+import { CampusGallery } from "../components/CampusGallery";
 import { HeroBackdrop } from "../components/HeroBackdrop";
 import { roleHome } from "../components/ProtectedRoute";
 import { useAuth } from "../context/AuthContext";
@@ -55,24 +56,6 @@ const ROLES = [
   },
 ];
 
-const CAMPUS_STORIES = [
-  {
-    image: "/assets/research-print.png",
-    tag: "Research & Labs",
-    title: "Publications, Theses & Grants",
-  },
-  {
-    image: "/assets/startups-print.png",
-    tag: "Innovation",
-    title: "Startups, Patents & Open Source",
-  },
-  {
-    image: "/assets/clubs-print.png",
-    tag: "Campus Life",
-    title: "Clubs, Hackathons & Fests",
-  },
-];
-
 export function LandingPage() {
   const { user, loading } = useAuth();
   if (!loading && user) {
@@ -80,7 +63,7 @@ export function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f4f7f6] text-slate-900">
+    <div className="min-h-screen bg-[#f3f7fa] text-[#102e40]">
       {/* Sticky Glass Header */}
       <header className="fixed inset-x-0 top-0 z-40 border-b border-white/10 bg-[#081a20]/70 backdrop-blur-lg">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -121,23 +104,23 @@ export function LandingPage() {
 
         <div className="relative z-10 mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-3xl text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-teal-300/30 bg-white/10 px-4 py-1.5 text-xs font-semibold text-teal-100 backdrop-blur">
+            <div className="anim-fade-up inline-flex items-center gap-2 rounded-full border border-teal-300/30 bg-white/10 px-4 py-1.5 text-xs font-semibold text-teal-100 backdrop-blur">
               <Sparkles className="h-3.5 w-3.5 text-teal-300" />
               Verified Campus Portfolios • Live Feed • Annual Publishing
             </div>
 
-            <h1 className="font-uiet mt-6 text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
+            <h1 className="anim-fade-up anim-delay-1 font-uiet mt-6 text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
               Where student talent meets{" "}
               <span className="bg-gradient-to-r from-teal-300 via-emerald-200 to-cyan-200 bg-clip-text text-transparent">
                 real discovery.
               </span>
             </h1>
 
-            <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-teal-50/85 sm:text-lg">
+            <p className="anim-fade-up anim-delay-2 mx-auto mt-6 max-w-2xl text-base leading-relaxed text-teal-50/85 sm:text-lg">
               Build a verified academic portfolio, explore peer work, receive live campus alerts, discover talent with AI search, and publish standout department newsletters.
             </p>
 
-            <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+            <div className="anim-fade-up anim-delay-3 mt-9 flex flex-wrap items-center justify-center gap-3.5">
               <Link
                 to="/register"
                 className="inline-flex items-center gap-2 rounded-xl bg-teal-400 px-6 py-3.5 text-sm font-extrabold text-slate-950 shadow-xl shadow-teal-500/25 transition hover:-translate-y-0.5 hover:bg-teal-300 sm:text-base"
@@ -154,7 +137,7 @@ export function LandingPage() {
             </div>
 
             {/* Social Proof / Live Highlights Strip */}
-            <div className="mx-auto mt-12 inline-flex flex-wrap items-center justify-center gap-4 rounded-2xl border border-white/15 bg-white/10 px-5 py-3 backdrop-blur-md">
+            <div className="anim-fade-up anim-delay-4 mx-auto mt-12 inline-flex flex-wrap items-center justify-center gap-4 rounded-2xl border border-white/15 bg-white/10 px-5 py-3 backdrop-blur-md">
               <div className="flex items-center -space-x-2">
                 {SHOWCASE_AVATARS.map((src, i) => (
                   <img
@@ -195,10 +178,10 @@ export function LandingPage() {
         </div>
 
         <div className="mt-12 grid gap-6 md:grid-cols-3">
-          {ROLES.map(({ icon: Icon, title, accent, points }) => (
+          {ROLES.map(({ icon: Icon, title, accent, points }, idx) => (
             <div
               key={title}
-              className="card group flex flex-col justify-between p-6 transition hover:-translate-y-1 hover:border-brand-300 hover:shadow-xl"
+              className={`card hover-lift anim-fade-up anim-delay-${idx + 1} group flex flex-col justify-between p-6 hover:border-brand-300`}
             >
               <div>
                 <div
@@ -237,27 +220,7 @@ export function LandingPage() {
           </span>
         </div>
 
-        <div className="grid gap-5 md:grid-cols-3">
-          {CAMPUS_STORIES.map((story) => (
-            <div
-              key={story.title}
-              className="group relative h-64 overflow-hidden rounded-2xl shadow-md"
-            >
-              <img
-                src={story.image}
-                alt={story.title}
-                className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/25 to-transparent" />
-              <div className="absolute bottom-5 left-5 right-5 text-white">
-                <span className="inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-teal-200 backdrop-blur">
-                  {story.tag}
-                </span>
-                <h3 className="mt-2 text-lg font-extrabold">{story.title}</h3>
-              </div>
-            </div>
-          ))}
-        </div>
+        <CampusGallery />
       </section>
 
       {/* Final Call to Action */}
@@ -294,7 +257,12 @@ export function LandingPage() {
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-xs text-slate-500 sm:px-6 lg:px-8">
           <span className="font-semibold text-slate-700">CampusFolio</span>
-          <span>Student Portfolio, Discovery &amp; Annual Publishing Platform</span>
+          <div className="flex flex-wrap items-center gap-5">
+            <Link to="/team" className="font-semibold text-slate-600 transition hover:text-brand-700">
+              Team
+            </Link>
+            <span>Student Portfolio, Discovery &amp; Annual Publishing Platform</span>
+          </div>
         </div>
       </footer>
     </div>

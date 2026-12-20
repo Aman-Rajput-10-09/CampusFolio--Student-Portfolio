@@ -1,5 +1,7 @@
 import { Newspaper, ShieldCheck, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { CAMPUS_ILLUSTRATIONS } from "./CampusGallery";
 
 interface AuthShellProps {
   title: string;
@@ -41,10 +43,21 @@ export function AuthShell({
   children,
   maxWidthClass = "max-w-md",
 }: AuthShellProps) {
+  const [slideIdx, setSlideIdx] = useState(0);
+  const activeSlide = CAMPUS_ILLUSTRATIONS[slideIdx];
+
+  useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => {
+      setSlideIdx((prev) => (prev + 1) % CAMPUS_ILLUSTRATIONS.length);
+    }, 5500);
+    return () => window.clearInterval(id);
+  }, []);
+
   return (
-    <div className="grid min-h-screen bg-[#f4f7f6] lg:grid-cols-12">
+    <div className="grid min-h-screen bg-[#f3f7fa] lg:grid-cols-12">
       {/* Left Brand Showcase Panel */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0c1a20] via-[#123438] to-[#0f5e59] p-10 text-white lg:col-span-5 lg:flex xl:p-12">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0a1d22] via-[#0f343c] to-[#006b63] p-10 text-white lg:col-span-5 lg:flex xl:p-12">
         {/* Ambient decorative glow */}
         <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-teal-400/15 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-emerald-400/15 blur-3xl" />
@@ -77,14 +90,15 @@ export function AuthShell({
             </p>
           </div>
 
-          {/* Illustrated Campus Preview */}
+          {/* Illustrated Campus Preview Carousel */}
           <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-white/5 p-1.5 shadow-2xl backdrop-blur">
             <img
-              src="/assets/campus-print.png"
-              alt="UIET Campus Illustration"
-              className="h-44 w-full rounded-xl object-cover"
+              key={activeSlide.id}
+              src={activeSlide.image}
+              alt={activeSlide.title}
+              className="anim-scale-in h-48 w-full rounded-xl object-cover"
             />
-            <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 rounded-xl border border-white/20 bg-slate-950/70 px-3 py-2 backdrop-blur-md">
+            <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 rounded-xl border border-white/20 bg-slate-950/75 px-3 py-2 backdrop-blur-md">
               <div className="flex items-center -space-x-2">
                 {SHOWCASE_AVATARS.map((src, i) => (
                   <img
@@ -96,9 +110,24 @@ export function AuthShell({
                   />
                 ))}
               </div>
-              <span className="text-[11px] font-medium text-teal-100">
-                Active students &amp; faculty collaborating
-              </span>
+              <div className="min-w-0 flex-1 text-right">
+                <p className="truncate text-[11px] font-semibold text-teal-100">
+                  {activeSlide.tag}
+                </p>
+                <div className="mt-1 flex justify-end gap-1">
+                  {CAMPUS_ILLUSTRATIONS.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-label={`Show ${item.tag}`}
+                      onClick={() => setSlideIdx(idx)}
+                      className={`h-1.5 rounded-full transition-all ${
+                        idx === slideIdx ? "w-5 bg-teal-300" : "w-1.5 bg-white/40 hover:bg-white/70"
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
 
@@ -128,7 +157,7 @@ export function AuthShell({
       <main className="relative flex flex-col items-center justify-center px-4 py-10 sm:px-8 lg:col-span-7">
         <div className="pointer-events-none absolute right-0 top-0 h-72 w-72 rounded-full bg-teal-200/30 blur-3xl" />
 
-        <div className={`relative z-10 w-full ${maxWidthClass}`}>
+        <div className={`anim-fade-up relative z-10 w-full ${maxWidthClass}`}>
           {/* Mobile Brand Header */}
           <div className="mb-6 flex items-center justify-center lg:hidden">
             <Link to="/" className="inline-flex items-center gap-2.5">

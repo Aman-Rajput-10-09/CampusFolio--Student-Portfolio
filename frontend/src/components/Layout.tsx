@@ -90,7 +90,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="portal min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-[#dce6e3] bg-white/95 backdrop-blur-lg">
+      <header className="sticky top-0 z-30 border-b border-[#e0e9ee] bg-white/92 backdrop-blur-lg shadow-[0_1px_12px_rgba(8,47,66,0.04)]">
         <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-x-4 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex h-16 items-center gap-2.5">
             <img src="/campusfolio.svg" className="h-9 w-9" alt="" />
@@ -101,7 +101,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             {navItems.map(({ icon: Icon, to, label }) => {
               const active = location.pathname === to;
               return <Link to={to} key={to} onClick={() => setMenu(false)} aria-current={active ? "page" : undefined}
-                className={"flex h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold sm:rounded-none sm:border-b-[3px] sm:px-0 sm:text-[13px] xl:h-[72px] " +
+                className={"flex h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors sm:rounded-none sm:border-b-[3px] sm:px-0 sm:text-[13px] xl:h-[72px] " +
                   (active ? "border-brand-600 bg-brand-50 text-brand-700 sm:bg-transparent" : "border-transparent text-slate-600 hover:text-brand-700")}>
                 <Icon size={17} />{label}
               </Link>;
@@ -146,7 +146,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>}
         </div>
       </header>
-      <main className="mx-auto max-w-[1520px] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">{children}</main>
+      <main key={location.pathname} className="page-enter mx-auto max-w-[1520px] px-4 py-5 sm:px-6 lg:px-8 lg:py-6">{children}</main>
 
       {avatarOpen && user && (
         <div
@@ -157,7 +157,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           onClick={() => !avatarSaving && setAvatarOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            className="anim-scale-in w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
