@@ -35,6 +35,20 @@ SAMPLE_PAYLOAD = {
     "average_package_lpa": 12.6,
     "median_package_lpa": 10.5,
     "recruiting_companies": 48,
+    "on_campus_placed": 68,
+    "off_campus_placed": 34,
+    "male_placed": 72,
+    "female_placed": 30,
+    "male_offers": 94,
+    "female_offers": 40,
+    "yearly_comparison": [
+        {"label": "2020-21", "on_campus": 28, "off_campus": 36, "average": 7.4},
+        {"label": "2021-22", "on_campus": 31, "off_campus": 50, "average": 8.2},
+        {"label": "2022-23", "on_campus": 38, "off_campus": 50, "average": 9.1},
+        {"label": "2023-24", "on_campus": 27, "off_campus": 45, "average": 9.8},
+        {"label": "2024-25", "on_campus": 34, "off_campus": 48, "average": 11.2},
+        {"label": "2025-26", "on_campus": 44, "off_campus": 52, "average": 12.6},
+    ],
     "package_distribution": [
         {"range": "20+ LPA", "count": 14},
         {"range": "10–20 LPA", "count": 38},
@@ -88,6 +102,20 @@ async def test_placements_rbac_and_charts(client, db_session):
     assert data["placed_vs_unplaced_pie"]["data"] == [
         {"name": "Placed", "value": 102, "extra": {}},
         {"name": "Unplaced / Higher Studies", "value": 18, "extra": {}},
+    ]
+    assert len(data["comparison_bar_chart"]["rows"]) == 6
+    assert [s["key"] for s in data["comparison_bar_chart"]["series"]] == [
+        "on_campus",
+        "off_campus",
+        "average",
+    ]
+    assert data["placed_gender_pie"]["data"] == [
+        {"name": "Male Placed", "value": 72, "extra": {}},
+        {"name": "Female Placed", "value": 30, "extra": {}},
+    ]
+    assert data["offers_gender_pie"]["data"] == [
+        {"name": "Male Offers", "value": 94, "extra": {}},
+        {"name": "Female Offers", "value": 40, "extra": {}},
     ]
 
     # Student can read list & summary for presentation

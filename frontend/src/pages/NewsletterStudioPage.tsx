@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { ChartDataEditor } from "../components/studio/ChartDataEditor";
 import { StudioElementRenderer } from "../components/studio/StudioElementRenderer";
 import { ApiError, apiRequest, getStoredToken } from "../lib/api";
 import type { MediaAsset } from "../types";
@@ -266,6 +267,81 @@ export function NewsletterStudioPage() {
   const [actionError, setActionError] = useState("");
   const [previewMode, setPreviewMode] = useState(false);
   const [showTemplateModal, setShowTemplateModal] = useState(false);
+  const [rightWidth, setRightWidth] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem("studio_right_width"));
+      return Number.isFinite(saved) && saved >= 240 && saved <= 640 ? saved : 300;
+    } catch {
+      return 300;
+    }
+  });
+  const [resizingRight, setResizingRight] = useState(false);
+
+  const [leftWidth, setLeftWidth] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem("studio_left_width"));
+      return Number.isFinite(saved) && saved >= 160 && saved <= 440 ? saved : 224;
+    } catch {
+      return 224;
+    }
+  });
+  const [resizingLeft, setResizingLeft] = useState(false);
+
+  const startLeftResize = useCallback(
+    (e: React.PointerEvent) => {
+      e.preventDefault();
+      const startX = e.clientX;
+      const startW = leftWidth;
+      setResizingLeft(true);
+      const onMove = (ev: PointerEvent) => {
+        const next = clamp(startW + (ev.clientX - startX), 160, 440);
+        setLeftWidth(next);
+      };
+      const onUp = (ev: PointerEvent) => {
+        const finalW = clamp(startW + (ev.clientX - startX), 160, 440);
+        setLeftWidth(finalW);
+        setResizingLeft(false);
+        try {
+          localStorage.setItem("studio_left_width", String(Math.round(finalW)));
+        } catch {
+          // ignore storage quota errors
+        }
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    },
+    [leftWidth],
+  );
+
+  const startRightResize = useCallback(
+    (e: React.PointerEvent) => {
+      e.preventDefault();
+      const startX = e.clientX;
+      const startW = rightWidth;
+      setResizingRight(true);
+      const onMove = (ev: PointerEvent) => {
+        const next = clamp(startW + (startX - ev.clientX), 240, 640);
+        setRightWidth(next);
+      };
+      const onUp = (ev: PointerEvent) => {
+        const finalW = clamp(startW + (startX - ev.clientX), 240, 640);
+        setRightWidth(finalW);
+        setResizingRight(false);
+        try {
+          localStorage.setItem("studio_right_width", String(Math.round(finalW)));
+        } catch {
+          // ignore storage quota errors
+        }
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    },
+    [rightWidth],
+  );
 
   const [historyPast, setHistoryPast] = useState<StudioDocument[]>([]);
   const [historyFuture, setHistoryFuture] = useState<StudioDocument[]>([]);
@@ -324,6 +400,37 @@ export function NewsletterStudioPage() {
     if (!doc) return null;
     return doc.pages.find((p) => p.id === activePageId) || doc.pages[0] || null;
   }, [doc, activePageId]);
+
+  useEffect(() => {
+    if (!doc || showTemplateModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          target.isContentEditable
+        ) {
+          return;
+        }
+      }
+      const idx = doc.pages.findIndex((p) => p.id === (activePage?.id ?? activePageId));
+      if (idx === -1) return;
+      const nextIdx = e.key === "ArrowDown" ? idx + 1 : idx - 1;
+      if (nextIdx < 0 || nextIdx >= doc.pages.length) return;
+      e.preventDefault();
+      const nextPage = doc.pages[nextIdx];
+      setActivePageId(nextPage.id);
+      setSelectedElIds([]);
+      document.getElementById(`thumbnail-${nextPage.id}`)?.scrollIntoView({ block: "nearest" });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [doc, activePage, activePageId, showTemplateModal]);
 
   const selectedEl = useMemo<StudioElement | null>(() => {
     if (!activePage || selectedElIds.length === 0) return null;
@@ -957,7 +1064,29 @@ export function NewsletterStudioPage() {
       {/* ═══════════════ 3-PANE STUDIO WORKSPACE ═══════════════ */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* LEFT SIDEBAR: PAGE NAVIGATOR */}
-        <aside className={`${mobilePane === "Pages" ? "flex" : "hidden"} lg:flex w-full lg:w-56 shrink-0 flex-col border-r border-slate-800 bg-slate-900/70`}>
+        <aside
+          className={`${mobilePane === "Pages" ? "flex" : "hidden"} lg:flex relative w-full lg:w-[var(--studio-left-w)] shrink-0 flex-col border-r border-slate-800 bg-slate-900/70`}
+          style={{ ["--studio-left-w" as string]: `${leftWidth}px` }}
+        >
+          {/* Draggable resize handle (right edge) */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize pages sidebar"
+            title="Drag left/right to resize pages panel (double-click to reset)"
+            onPointerDown={startLeftResize}
+            onDoubleClick={() => {
+              setLeftWidth(224);
+              try {
+                localStorage.setItem("studio_left_width", "224");
+              } catch {
+                // ignore
+              }
+            }}
+            className={`hidden lg:block absolute inset-y-0 -right-1 z-30 w-2 cursor-col-resize transition-colors ${
+              resizingLeft ? "bg-cyan-400/70" : "hover:bg-cyan-400/40"
+            }`}
+          />
           <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2.5">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
               Pages ({doc.pages.length})
@@ -1326,7 +1455,29 @@ export function NewsletterStudioPage() {
         </main>
 
         {/* RIGHT SIDEBAR: PROPERTIES / INSERT / AI ASSISTANT */}
-        <aside className={`${mobilePane === "Tools" ? "flex" : "hidden"} lg:flex w-full lg:w-72 shrink-0 flex-col border-l border-slate-800 bg-slate-900/70`}>
+        <aside
+          className={`${mobilePane === "Tools" ? "flex" : "hidden"} lg:flex relative w-full lg:w-[var(--studio-right-w)] shrink-0 flex-col border-l border-slate-800 bg-slate-900/70`}
+          style={{ ["--studio-right-w" as string]: `${rightWidth}px` }}
+        >
+          {/* Draggable resize handle (left edge) */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            title="Drag left/right to resize panel (double-click to reset)"
+            onPointerDown={startRightResize}
+            onDoubleClick={() => {
+              setRightWidth(300);
+              try {
+                localStorage.setItem("studio_right_width", "300");
+              } catch {
+                // ignore
+              }
+            }}
+            className={`hidden lg:block absolute inset-y-0 -left-1 z-30 w-2 cursor-col-resize transition-colors ${
+              resizingRight ? "bg-cyan-400/70" : "hover:bg-cyan-400/40"
+            }`}
+          />
           <div className="grid grid-cols-3 border-b border-slate-800 text-[11px] font-bold">
             <button
               type="button"
@@ -1449,6 +1600,12 @@ export function NewsletterStudioPage() {
                         />
                       </div>
                     )}
+
+                    {/* Chart & KPI Data Editor */}
+                    <ChartDataEditor
+                      element={selectedEl}
+                      onChangeMeta={(nextMeta) => updateSelectedEl({ meta: nextMeta })}
+                    />
 
                     {/* Typography */}
                     <div className="grid grid-cols-2 gap-2">

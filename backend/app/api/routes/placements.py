@@ -16,6 +16,7 @@ from app.schemas.placement import (
     PlacementStatisticResponse,
     PlacementUpsertRequest,
     SectorSlice,
+    YearlyComparisonBar,
 )
 
 router = APIRouter(prefix="/placements", tags=["placements"])
@@ -37,6 +38,7 @@ def _serialize(row: PlacementStatistic) -> PlacementStatisticResponse:
     packages = [PackageBucket(**item) for item in (row.package_distribution or [])]
     sectors = [SectorSlice(**item) for item in (row.sector_breakdown or [])]
     companies = [CompanyHighlight(**item) for item in (row.company_highlights or [])]
+    yearly = [YearlyComparisonBar(**item) for item in (row.yearly_comparison or [])]
 
     kpis = [
         PlacementKpi(
@@ -125,6 +127,44 @@ def _serialize(row: PlacementStatistic) -> PlacementStatisticResponse:
         ],
     )
 
+    placed_gender_pie = ChartSeries(
+        title="Total Placed (Male vs Female)",
+        chart_type="pie",
+        data=[
+            d
+            for d in (
+                ChartDatum(name="Male Placed", value=row.male_placed),
+                ChartDatum(name="Female Placed", value=row.female_placed),
+            )
+            if d.value > 0
+        ],
+    )
+
+    offers_gender_pie = ChartSeries(
+        title="Total Offers (Male vs Female)",
+        chart_type="pie",
+        data=[
+            d
+            for d in (
+                ChartDatum(name="Male Offers", value=row.male_offers),
+                ChartDatum(name="Female Offers", value=row.female_offers),
+            )
+            if d.value > 0
+        ],
+    )
+
+    comparison_bar_chart = {
+        "title": "On-Campus vs Off-Campus vs Average (LPA)",
+        "chart_type": "bar",
+        "x_key": "label",
+        "series": [
+            {"key": "on_campus", "name": "On-Campus", "color": "#C9F0F3"},
+            {"key": "off_campus", "name": "Off-Campus", "color": "#60BCE8"},
+            {"key": "average", "name": "Average", "color": "#34D399"},
+        ],
+        "rows": [y.model_dump() for y in yearly],
+    }
+
     return PlacementStatisticResponse(
         id=row.id,
         academic_year=row.academic_year,
@@ -137,14 +177,24 @@ def _serialize(row: PlacementStatistic) -> PlacementStatisticResponse:
         average_package_lpa=row.average_package_lpa,
         median_package_lpa=row.median_package_lpa,
         recruiting_companies=row.recruiting_companies,
+        on_campus_placed=row.on_campus_placed,
+        off_campus_placed=row.off_campus_placed,
+        male_placed=row.male_placed,
+        female_placed=row.female_placed,
+        male_offers=row.male_offers,
+        female_offers=row.female_offers,
         notes=row.notes,
+        yearly_comparison=yearly,
         package_distribution=packages,
         sector_breakdown=sectors,
         company_highlights=companies,
         kpis=kpis,
+        comparison_bar_chart=comparison_bar_chart,
         bar_chart=bar_chart,
         company_bar_chart=company_bar_chart,
         pie_chart=pie_chart,
+        placed_gender_pie=placed_gender_pie,
+        offers_gender_pie=offers_gender_pie,
         placed_vs_unplaced_pie=placed_vs_unplaced_pie,
         updated_at=_utc(row.updated_at),
     )
@@ -234,6 +284,13 @@ async def upsert_placement(
             average_package_lpa=payload.average_package_lpa,
             median_package_lpa=payload.median_package_lpa,
             recruiting_companies=payload.recruiting_companies,
+            on_campus_placed=payload.on_campus_placed,
+            off_campus_placed=payload.off_campus_placed,
+            male_placed=payload.male_placed,
+            female_placed=payload.female_placed,
+            male_offers=payload.male_offers,
+            female_offers=payload.female_offers,
+            yearly_comparison=[y.model_dump() for y in payload.yearly_comparison],
             package_distribution=[p.model_dump() for p in payload.package_distribution],
             sector_breakdown=[s.model_dump() for s in payload.sector_breakdown],
             company_highlights=[c.model_dump() for c in payload.company_highlights],
@@ -252,6 +309,13 @@ async def upsert_placement(
         row.average_package_lpa = payload.average_package_lpa
         row.median_package_lpa = payload.median_package_lpa
         row.recruiting_companies = payload.recruiting_companies
+        row.on_campus_placed = payload.on_campus_placed
+        row.off_campus_placed = payload.off_campus_placed
+        row.male_placed = payload.male_placed
+        row.female_placed = payload.female_placed
+        row.male_offers = payload.male_offers
+        row.female_offers = payload.female_offers
+        row.yearly_comparison = [y.model_dump() for y in payload.yearly_comparison]
         row.package_distribution = [p.model_dump() for p in payload.package_distribution]
         row.sector_breakdown = [s.model_dump() for s in payload.sector_breakdown]
         row.company_highlights = [c.model_dump() for c in payload.company_highlights]

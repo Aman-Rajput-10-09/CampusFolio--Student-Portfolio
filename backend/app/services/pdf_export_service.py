@@ -83,11 +83,24 @@ def _render_svg_bar_chart(meta: dict, color: str) -> str:
         lx = pad_l + i * group_w + group_w / 2
         bars.append(f'<text x="{lx:.1f}" y="{h - 14}" fill="currentColor" font-size="9" text-anchor="middle">{label}</text>')
 
+    legend_html = ""
+    if len(series) > 1:
+        legend_items = "".join(
+            f'<span style="display:inline-flex;align-items:center;gap:4px;font-size:8.5px;margin-right:10px;color:inherit;">'
+            f'<span style="width:8px;height:8px;border-radius:2px;background:{s.get("color") or CHART_COLORS[idx % len(CHART_COLORS)]};display:inline-block;"></span>'
+            f'{html.escape(str(s.get("name", s.get("key", ""))))}</span>'
+            for idx, s in enumerate(series)
+        )
+        legend_html = f'<div style="display:flex;flex-wrap:wrap;justify-content:center;margin-top:2px;">{legend_items}</div>'
+
     return (
-        f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:100%;display:block;">'
+        '<div style="display:flex;flex-direction:column;height:100%;">'
+        f'<svg viewBox="0 0 {w} {h}" style="width:100%;flex:1;min-height:0;display:block;">'
         f'<line x1="{pad_l}" y1="{pad_t + inner_h}" x2="{w - pad_r}" y2="{pad_t + inner_h}" stroke="rgba(255,255,255,0.2)" />'
         + "".join(bars)
         + "</svg>"
+        + legend_html
+        + "</div>"
     )
 
 
